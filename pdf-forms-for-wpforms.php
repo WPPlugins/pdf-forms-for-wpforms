@@ -3,7 +3,7 @@
  * Plugin Name: PDF Forms Filler for WPForms
  * Plugin URI: https://pdfformsfiller.org/
  * Description: Build WPForms from PDF forms. Get PDFs filled automatically and attached to email messages and/or website responses on form submissions.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Requires at least: 5.4
  * Requires PHP: 5.5
  * Author: Maximum.Software
@@ -21,7 +21,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 {
 	class Pdf_Forms_For_WPForms
 	{
-		const VERSION = '1.0.0';
+		const VERSION = '1.1.0';
 		const MIN_WPFORMS_VERSION = '1.6.9';
 		const MAX_WPFORMS_VERSION = '1.7.99';
 		private static $BLACKLISTED_WPFORMS_VERSIONS = array();
@@ -507,7 +507,6 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 								{
 									$mappings[] = array( 'smart_tags' => $mapping['smart_tags'], 'pdf_field' => $mapping['pdf_field'] );
 								}
-																
 							}
 						}
 						$data['mappings'] = $mappings;
@@ -551,7 +550,6 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 								// TODO: don't reuse user input but create a new array with checked data
 								$embeds[] = $embed;
 							}
-								
 						}
 						$data['embeds'] = $embeds;
 						
@@ -1016,52 +1014,93 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 						}
 					}
 					
-					// process value mappings
-					$processed_value_mappings = array();
-					foreach( $value_mappings as $value_mapping )
+					if( count( $value_mappings ) > 0 )
 					{
-						$i = strpos( $value_mapping["pdf_field"], '-' );
-						if( $i === FALSE )
-							continue;
-						
-						$aid = substr( $value_mapping["pdf_field"], 0, $i );
-						if( $aid != $attachment_id && $aid != 'all' )
-							continue;
-						
-						$field = substr( $value_mapping["pdf_field"], $i+1 );
-						$field = self::base64url_decode( $field );
-						
-						if( !isset( $data[$field] ) )
-							continue;
-						
-						$processed_value_mappings[$field][$value_mapping['wpf_value']][] = $value_mapping;
-					}
-					
-					foreach($processed_value_mappings as $field => $wpf_mappings_list)
-						foreach($wpf_mappings_list as $wpf_value => $list)
+						// process value mappings
+						$processed_value_mappings = array();
+						$value_mapping_data = array();
+						$existing_data_fields = array_fill_keys( array_keys( $data ), true );
+						foreach( $value_mappings as $value_mapping )
 						{
-							$array = is_array( $data[$field] );
-							if( ! $array )
-								$data[$field] = array( $data[$field] );
+							$i = strpos( $value_mapping["pdf_field"], '-' );
+							if( $i === FALSE )
+								continue;
 							
-							foreach( $data[$field] as $key => $value )
-								if( Pdf_Forms_For_WPForms_Wrapper::mb_strtolower( $value ) === Pdf_Forms_For_WPForms_Wrapper::mb_strtolower( $wpf_value ) )
-								{
-									unset( $data[$field][$key] );
-									foreach( $list as $item )
-										$data[$field][] = $item['pdf_value'];
-								}
+							$aid = substr( $value_mapping["pdf_field"], 0, $i );
+							if( $aid != $attachment_id && $aid != 'all' )
+								continue;
 							
-							$data[$field] = array_unique( $data[$field] );
-						
-							if( ! $array && count( $data[$field] ) < 2 )
-							{
-								if( count( $data[$field] ) > 0 )
-									$data[$field] = reset( $data[$field] );
-								else
-									$data[$field] = null;
-							}
+							$field = substr( $value_mapping["pdf_field"], $i+1 );
+							$field = self::base64url_decode( $field );
+							
+							if( !isset( $existing_data_fields[$field] ) )
+								continue;
+							
+							if( !isset( $value_mapping_data[$field] ) )
+								$value_mapping_data[$field] = $data[$field];
+							
+							$wpf_value = strval( $value_mapping['wpf_value'] );
+							if( ! isset( $processed_value_mappings[$field] ) )
+								$processed_value_mappings[$field] = array();
+							if( ! isset( $processed_value_mappings[$field][$wpf_value] ) )
+								$processed_value_mappings[$field][$wpf_value] = array();
+							$processed_value_mappings[$field][$wpf_value][] = $value_mapping;
 						}
+						
+						// convert plain text values to arrays for processing
+						foreach( $value_mapping_data as $field => &$value )
+							if( ! is_array( $value ) )
+								$value = array( $value );
+						unset( $value );
+						
+						// determine old and new values
+						$add_data = array();
+						$remove_data = array();
+						foreach($processed_value_mappings as $field => $wpf_mappings_list)
+							foreach($wpf_mappings_list as $wpf_value => $list)
+							{
+								foreach( $value_mapping_data[$field] as $key => $value )
+									if( Pdf_Forms_For_WPForms_Wrapper::mb_strtolower( $value ) === Pdf_Forms_For_WPForms_Wrapper::mb_strtolower( $wpf_value ) )
+									{
+										if( ! isset( $remove_data[$field] ) )
+											$remove_data[$field] = array();
+										$remove_data[$field][] = $value;
+										
+										if( ! isset( $add_data[$field] ) )
+											$add_data[$field] = array();
+										foreach( $list as $item )
+											$add_data[$field][] = $item['pdf_value'];
+									}
+							}
+						
+						// remove old values
+						foreach( $value_mapping_data as $field => &$value )
+							if( isset( $remove_data[$field] ) )
+								$value = array_diff( $value, $remove_data[$field] );
+						unset( $value );
+						
+						// add new values
+						foreach( $value_mapping_data as $field => &$value )
+							if( isset( $add_data[$field] ) )
+								$value = array_unique( array_merge( $value, $add_data[$field] ) );
+						unset( $value );
+						
+						// convert arrays back to plain text where needed
+						foreach( $value_mapping_data as $field => &$value )
+							if( count( $value ) < 2 )
+							{
+								if( count( $value ) > 0 )
+									$value = reset( $value );
+								else
+									$value = null;
+							}
+						unset( $value );
+						
+						// update data
+						foreach( $value_mapping_data as $field => &$value )
+							$data[$field] = $value;
+						unset( $value );
+					}
 					
 					// filter out anything that the pdf field can't accept
 					foreach( $data as $field => &$value )
@@ -1105,11 +1144,6 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 					}
 					unset( $value );
 					
-					// remove fields with empty values form data
-					foreach( $data as $field => $value )
-						if( $value === "" || is_null( $value ) || $value === array() )
-							unset( $data[$field] );
-					
 					// process image embeds
 					$embeds_data = array();
 					foreach( $embeds as $id => $embed )
@@ -1134,11 +1168,20 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 							}
 						}
 					
-					// skip file if 'skip when empty' option is enabled and nothing is being done to the file
-					if( count( $data ) == 0
-					&& count( $embeds_data ) == 0
-					&& $attachment['options']['skip_empty'] )
-						continue;
+					// skip file if 'skip when empty' option is enabled and form data is blank
+					if($attachment['options']['skip_empty'] )
+					{
+						$empty_data = true;
+						foreach( $data as $field => $value )
+							if( !( is_null( $value ) || $value === array() || trim( $value ) === "" ) )
+							{
+								$empty_data = false;
+								break;
+							}
+						
+						if( $empty_data && count( $embeds_data ) == 0 )
+							continue;
+					}
 					
 					$notifications = $attachment['options']['notifications'];
 					$confirmations = $attachment['options']['confirmations'];
@@ -1159,6 +1202,32 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 						isset($attachment['options']['flatten']) &&
 						$attachment['options']['flatten'] == true;
 					
+					// determine if the attachment would be changed
+					$filling_data = false;
+					foreach( $data as $field => $value )
+					{
+						if( $value === null || $value === '' )
+							$value = array();
+						else if( ! is_array( $value ) )
+							$value = array( $value );
+						
+						$pdf_value = null;
+						if( isset( $fields[$field]['value'] ) )
+							$pdf_value = $fields[$field]['value'];
+						if( $pdf_value === null || $pdf_value === '' )
+							$pdf_value = array();
+						else if( ! is_array( $pdf_value ) )
+							$pdf_value = array( $pdf_value );
+						
+						// check if values don't match
+						if( ! ( array_diff( $value, $pdf_value ) == array() && array_diff( $pdf_value, $value ) == array() ) )
+						{
+							$filling_data = true;
+							break;
+						}
+					}
+					$attachment_affected = $filling_data || count( $embeds_data ) > 0 || $options['flatten'];
+					
 					$filepath = get_attached_file( $attachment_id );
 					
 					$filename = strval( $attachment['options']['filename'] );
@@ -1176,8 +1245,8 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 						$filled = false;
 						
 						if( $service )
-							// we only want to use the API when there is actual data to be embedded into the PDF file
-							if( count( $data ) > 0 || $options['flatten'] || count( $embeds_data ) > 0 )
+							// we only want to use the API when something needs to be done to the file
+							if( $attachment_affected )
 								$filled = $service->api_fill_embed( $destfile, $attachment_id, $data, $embeds_data, $options );
 						
 						if( ! $filled )
@@ -1551,6 +1620,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 						'__PDF_Field_Type_Unsupported' => __( 'PDF field type has no equivalent in WPForms', 'pdf-forms-for-wpforms' ),
 						'__Default_Notification' => __( 'Default Notification', 'pdf-forms-for-wpforms' ),
 						'__Default_Confirmation' => __( 'Default Confirmation', 'pdf-forms-for-wpforms' ),
+						'__Null_Value_Mapping' => __( '--- EMPTY ---', 'pdf-forms-for-wpforms' ),
 					) );
 					
 					wp_enqueue_media();
@@ -1594,7 +1664,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				$attachment_id = isset( $_POST['file_id'] ) ? intval( $_POST['file_id'] ) : null;
 				
 				if( ! $attachment_id )
-					throw new Exception( __( "Invalid attachment ID", 'pdf-forms-for-contact-form-7' ) );
+					throw new Exception( __( "Invalid attachment ID", 'pdf-forms-for-wpforms' ) );
 				
 				if( ! current_user_can( 'edit_post', $attachment_id ) )
 					throw new Exception( __( "Permission denied", 'pdf-forms-for-wpforms' ) );

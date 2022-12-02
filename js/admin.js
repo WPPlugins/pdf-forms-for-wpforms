@@ -54,7 +54,7 @@ jQuery(document).ready(function($) {
 		});
 	}
 	
-	jQuery.fn.select2.amd.define("pdf-forms-for-wpf-shared-data-adapter", 
+	jQuery.fn.select2.amd.define("pdf-forms-for-wpforms-shared-data-adapter", 
 	['select2/data/array','select2/utils'],
 		function (ArrayData, Utils) {
 			function CustomData($element, options) {
@@ -69,6 +69,10 @@ jQuery(document).ready(function($) {
 				var items = select2SharedData[options.sharedDataElement];
 				if(options.hasOwnProperty('sharedDataElementId'))
 					items = items[options.sharedDataElementId];
+				
+				// if items is an object, convert to array
+				if(typeof items === 'object' && !Array.isArray(items))
+					items = Object.entries(items).map(function(item) { return item[1]; });
 				
 				var pageSize = 20;
 				if(!("page" in params))
@@ -106,15 +110,18 @@ jQuery(document).ready(function($) {
 					var lowerTag = String(tag).toLowerCase();
 					
 					var exists = false;
-					if(lowerTag != "")
-						jQuery.each(items, function(index, item) {
-							if(item.lowerText == lowerTag) {
-								exists = true;
-								return false; // break
-							}
-						});
-					
-					if(!exists) {
+					jQuery.each(items, function(index, item)
+					{
+						if(!item.hasOwnProperty("lowerText"))
+							item.lowerText = String(item.text).toLowerCase();
+						if(item.id == tag || item.lowerText == lowerTag)
+						{
+							exists = true;
+							return false; // break
+						}
+					});
+					if(!exists)
+					{
 						items = Object.assign([], items); // shallow copy
 						items.unshift({id: tag, text: tag, lowerText: lowerTag});
 					}
@@ -156,7 +163,7 @@ jQuery(document).ready(function($) {
 				dropdownAutoWidth: true,
 				sharedDataElement: option,
 				dropdownParent: jQuery('#wpforms-builder'),
-				dataAdapter: jQuery.fn.select2.amd.require("pdf-forms-for-wpf-shared-data-adapter")
+				dataAdapter: jQuery.fn.select2.amd.require("pdf-forms-for-wpforms-shared-data-adapter")
 			})
 			.change(function() {
 				var attachment_id = jQuery(this).data('attachment_id');
@@ -189,10 +196,18 @@ jQuery(document).ready(function($) {
 		
 		jQuery(this).empty();
 		
-		var select2Data = select2SharedData[this.data().select2.options.options.sharedDataElement];
-		if(select2Data.length > 0)
+		var options = this.data().select2.options.options;
+		var select2Data = select2SharedData[options.sharedDataElement];
+		if(options.hasOwnProperty('sharedDataElementId'))
+			select2Data = select2Data[options.sharedDataElementId];
+		if(typeof select2Data === 'object' && (
+			   (Array.isArray(select2Data) && select2Data.length > 0))
+			|| (!Array.isArray(select2Data) && Object.keys(select2Data).length > 0)
+		)
 		{
 			var optionInfo = select2Data[id !== null ? id : 0];
+			if(typeof optionInfo == 'undefined')
+				optionInfo = Array.isArray(select2Data) ? select2Data[0] : Object.values(select2Data)[0];
 			var option = new Option(optionInfo.text, optionInfo.id, true, true);
 			jQuery(this).append(option).val(optionInfo.id);
 			
@@ -229,7 +244,7 @@ jQuery(document).ready(function($) {
 		pageList: [],
 		notifications: [],
 		confirmations: [],
-		wpfFieldsChoices: [],
+		wpfFieldsChoices: {},
 	};
 	
 	jQuery('.pdf-forms-for-wpforms-admin .wpf-field-smarttag-list').select2({
@@ -237,7 +252,7 @@ jQuery(document).ready(function($) {
 		width: '100%',
 		sharedDataElement: "wpfFieldsCache",
 		dropdownParent: jQuery('#wpforms-builder'),
-		dataAdapter: jQuery.fn.select2.amd.require("pdf-forms-for-wpf-shared-data-adapter")
+		dataAdapter: jQuery.fn.select2.amd.require("pdf-forms-for-wpforms-shared-data-adapter")
 	}).on('select2:select', function (e) {
 		var data = e.params.data;
 		jQuery(this).find('option:selected').attr('data-smarttags', data['smarttag']);
@@ -248,7 +263,7 @@ jQuery(document).ready(function($) {
 		width: '100%',
 		sharedDataElement: "unmappedPdfFields",
 		dropdownParent: jQuery('#wpforms-builder'),
-		dataAdapter: jQuery.fn.select2.amd.require("pdf-forms-for-wpf-shared-data-adapter")
+		dataAdapter: jQuery.fn.select2.amd.require("pdf-forms-for-wpforms-shared-data-adapter")
 	});
 	
 	jQuery('.pdf-forms-for-wpforms-admin .pdf-files-list').select2({
@@ -257,7 +272,7 @@ jQuery(document).ready(function($) {
 		dropdownAutoWidth: true,
 		sharedDataElement: "pdfSelect2Files",
 		dropdownParent: jQuery('#wpforms-builder'),
-		dataAdapter: jQuery.fn.select2.amd.require("pdf-forms-for-wpf-shared-data-adapter")
+		dataAdapter: jQuery.fn.select2.amd.require("pdf-forms-for-wpforms-shared-data-adapter")
 	});
 	jQuery('.pdf-forms-for-wpforms-admin .page-list').select2({
 		ajax: {},
@@ -265,7 +280,7 @@ jQuery(document).ready(function($) {
 		dropdownAutoWidth: true,
 		sharedDataElement: "pageList",
 		dropdownParent: jQuery('#wpforms-builder'),
-		dataAdapter: jQuery.fn.select2.amd.require("pdf-forms-for-wpf-shared-data-adapter")
+		dataAdapter: jQuery.fn.select2.amd.require("pdf-forms-for-wpforms-shared-data-adapter")
 	});
 	
 	var clearMessages = function()
@@ -967,7 +982,6 @@ jQuery(document).ready(function($) {
 			select.insertAfter(input);
 			input.hide();
 			
-			// TODO: use new custom select2DataAdapter
 			select.select2({
 				ajax: {},
 				width: '100%',
@@ -975,15 +989,14 @@ jQuery(document).ready(function($) {
 				sharedDataElementId: wpfField.id,
 				tags: true,
 				dropdownParent: jQuery('#wpforms-builder'),
-				dataAdapter: jQuery.fn.select2.amd.require("pdf-forms-for-wpf-shared-data-adapter"),
+				dataAdapter: jQuery.fn.select2.amd.require("pdf-forms-for-wpforms-shared-data-adapter"),
 			});
-			
-			select.append(new Option(data.wpf_value, data.wpf_value, true, true));
-			select.val(data.wpf_value).trigger('change');
 			
 			select.change(function() {
 				jQuery(this).prev().val(jQuery(this).val()).trigger('change');
 			});
+			
+			select.resetSelect2Field(data.wpf_value);
 		}
 		
 		if(typeof pdfField == 'object' && pdfField !== null && pdfField.hasOwnProperty('options') && ((Array.isArray(pdfField.options) && pdfField.options.length > 0) || (typeof pdfField.options == 'object' && Object.values(pdfField.options).length > 0)))
@@ -1005,8 +1018,9 @@ jQuery(document).ready(function($) {
 				if(text == data.pdf_value)
 					add_custom = false;
 			});
-			if(add_custom)
+			if(add_custom && data.pdf_value != '')
 				options.unshift({ id: data.pdf_value, text: data.pdf_value });
+			options.unshift({ id: '', text: pdf_forms_for_wpforms.__Null_Value_Mapping });
 			
 			select.select2({
 				data: options,
@@ -1175,7 +1189,7 @@ jQuery(document).ready(function($) {
 			
 			if(type == 'select')
 				if(flags.indexOf('MultiSelect') != -1)
-					wpf_type += " multi-select";
+					wpf_type += " multiple choice";
 			
 			if(flags.indexOf('Required') != -1)
 				wpf_type += " required";
@@ -1785,6 +1799,13 @@ jQuery(document).ready(function($) {
 			WPFormsBuilder.fieldAdd(wpf_type)
 				.then(function(result) {
 					
+					if(typeof result !== 'object' || !result.hasOwnProperty('success') || !result.hasOwnProperty('data')
+					|| (result.success == true && (typeof result.data !== 'object' || !result.data.hasOwnProperty('field') || !result.data.field.hasOwnProperty('id'))))
+						return reject("Unexpected result from WPFormsBuilder.fieldAdd()");
+					
+					if(result.success == false)
+						return reject(result.data);
+					
 					var field_id = result.data.field.id;
 					var valueMappings = [];
 					
@@ -1925,6 +1946,9 @@ jQuery(document).ready(function($) {
 			});
 			
 			promise
+				.catch(function(error) {
+					errorMessage(error);
+				})
 				.finally(function() {
 					PdfFormsFillerSpinner.hide();
 				});
@@ -2351,11 +2375,12 @@ jQuery(document).ready(function($) {
 			if(!field.hasOwnProperty('choices'))
 				return;
 			
-			select2SharedData.wpfFieldsChoices[id] = [];
+			select2SharedData.wpfFieldsChoices[id] = {};
 			jQuery.each(field.choices, function (i, choice) {
 				var text = String(choice.label);
-				select2SharedData.wpfFieldsChoices[id].push( { id: text, text: text, lowerText: text.toLowerCase() } );
+				select2SharedData.wpfFieldsChoices[id][text] = { id: text, text: text, lowerText: text.toLowerCase() };
 			});
+			select2SharedData.wpfFieldsChoices[id][''] = { id: '', text: pdf_forms_for_wpforms.__Null_Value_Mapping };
 		});
 		
 		// update wpfFields labels in embeds
