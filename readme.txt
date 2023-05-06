@@ -1,6 +1,6 @@
 === PDF Forms Filler for WPForms ===
-Version: 1.1.1
-Stable tag: 1.1.1
+Version: 1.1.2
+Stable tag: 1.1.2
 Requires at least: 5.4
 Tested up to: 6.2
 Requires PHP: 5.5
@@ -30,7 +30,7 @@ Requirements:
  * PHP 5.5 or newer
  * WordPress 5.4 or newer
  * WPForms 1.6.9 or newer
- * Chrome 60, Firefox 56 (or equivalent) or newer
+ * Chrome 63, Firefox 58 (or equivalent) or newer
 
 Known problems:
 * [Imagify](https://wordpress.org/plugins/imagify/) (strips forms from PDF files)
@@ -47,6 +47,12 @@ Special thanks to the following sponsors of this plugin:
 4. Start using the 'PDF Forms' section in the WPForms editor under settings.
 
 == Changelog ==
+
+= 1.1.2 =
+
+* Release date: May 6, 2023
+
+* Bug fixes and improvements
 
 = 1.1.1 =
 

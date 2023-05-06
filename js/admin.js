@@ -174,14 +174,12 @@ jQuery(document).ready(function($) {
 		var select2Data = select2SharedData[option];
 		var selected_options = attachment_options[option];
 		
-		// TODO: optimize
-		for(var i = 0; i < selected_options.length; ++i)
-			for(var j = 0; j < select2Data.length; ++j)
-				if(selected_options[i] == select2Data[j].id)
-				{
-					var text = select2Data[j].text, id = select2Data[j].id;
-					jQuery(this).append( new Option(text, id, true, true) );
-				}
+		for(var j = 0; j < select2Data.length; ++j)
+			if(selected_options.indexOf(String(select2Data[j].id)) != -1)
+			{
+				var text = select2Data[j].text, id = String(select2Data[j].id);
+				jQuery(this).append( new Option(text, id, true, true) );
+			}
 		
 		jQuery(this).val(selected_options).trigger('change');
 	}
@@ -295,7 +293,7 @@ jQuery(document).ready(function($) {
 		jQuery('.pdf-forms-for-wpforms-admin .messages').append(
 			jQuery('<div class="error"/>').text(msg)
 		);
-		location.href = '#wpforms-pdf-form-messages';
+		location.href = '#pdf-forms-for-wpforms-messages';
 	};
 	
 	var warningMessage = function(msg)
@@ -303,7 +301,7 @@ jQuery(document).ready(function($) {
 		jQuery('.pdf-forms-for-wpforms-admin .messages').append(
 			jQuery('<div class="warning"/>').text(msg)
 		);
-		location.href = '#wpforms-pdf-form-messages';
+		location.href = '#pdf-forms-for-wpforms-messages';
 	};
 	
 	var successMessage = function(msg)
@@ -311,7 +309,7 @@ jQuery(document).ready(function($) {
 		jQuery('.pdf-forms-for-wpforms-admin .messages').append(
 			jQuery('<div class="updated"/>').text(msg)
 		);
-		location.href = '#wpforms-pdf-form-messages';
+		location.href = '#pdf-forms-for-wpforms-messages';
 	};
 	
 	var strtr = function(str, replacements)
@@ -451,8 +449,7 @@ jQuery(document).ready(function($) {
 				obj = obj[key];
 				key = k;
 			});
-			obj[key] = item.value;
-			
+			obj[key] = JSON.parse(JSON.stringify(item.value)); // deep copy
 		});
 		
 		return object;
@@ -1365,7 +1362,7 @@ jQuery(document).ready(function($) {
 		
 		tag.attr('data-embed_id', data.embed.id);
 		
-		var delete_button = tag.find('.delete-wpf-field-embed-button');
+		var delete_button = tag.find('.delete-embed-button');
 		delete_button.data('embed_id', data.embed.id);
 		delete_button.click(function(event) {
 			
@@ -1636,7 +1633,7 @@ jQuery(document).ready(function($) {
 		select2SharedData.notifications = [];
 		
 		jQuery.each(getWpformsNotifications(), function(i, notification) {
-			notification.id = i;
+			notification.id = String(i);
 			if(notification.hasOwnProperty('notification_name'))
 				notification.text = notification.notification_name;
 			else
@@ -1652,7 +1649,7 @@ jQuery(document).ready(function($) {
 		select2SharedData.confirmations = [];
 		
 		jQuery.each(getWpformsConfirmations(), function(i, confirmation) {
-			confirmation.id = i;
+			confirmation.id = String(i);
 			if(confirmation.hasOwnProperty('name'))
 				confirmation.text = confirmation.name;
 			else
@@ -1692,7 +1689,16 @@ jQuery(document).ready(function($) {
 						if(!confirm(pdf_forms_for_wpforms.__Confirm_Attach_Empty_Pdf))
 							return;
 					setAttachmentData(data.attachment_id, data);
-					addAttachment({'attachment_id': data.attachment_id, options: defaultPdfOptions});
+					
+					var options = Object.assign({}, defaultPdfOptions); // shallow copy
+					
+					// add first notification by default
+					jQuery.each(getWpformsNotifications(), function(i, notification) {
+						options.notifications = [String(i)];
+						return false; // break;
+					});
+					
+					addAttachment({'attachment_id': data.attachment_id, options: options});
 				}
 			},
 			

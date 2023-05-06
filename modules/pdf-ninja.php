@@ -25,15 +25,30 @@ class WPForms_Pdf_Ninja extends Pdf_Forms_For_WPForms_Service
 	/**
 	 * Adds necessary admin scripts and styles
 	 */
-	public function admin_enqueue_scripts()
+	public function admin_enqueue_scripts( $hook )
 	{
-		wp_register_script( 'pdf_forms_for_wpforms_pdfninja_panel_script', plugin_dir_url(__FILE__) . '../js/pdf-ninja-settings.js', array('jquery'), Pdf_Forms_For_WPForms::VERSION );
-		wp_localize_script( 'pdf_forms_for_wpforms_pdfninja_panel_script', 'pdf_forms_for_wpforms', array(
-			'ajax_url' => admin_url( 'admin-ajax.php' ),
-			'ajax_nonce' => wp_create_nonce( 'pdf-forms-for-wpforms-ajax-nonce' ),
-			'__Unknown_error' => __( 'Unknown error', 'pdf-forms-for-wpforms' ),
-		) );
-		wp_enqueue_script( 'pdf_forms_for_wpforms_pdfninja_panel_script' );
+		if( wpforms_is_admin_page( 'settings' ) )
+		{
+			wp_register_script( 'pdf_forms_for_wpforms_copy_key_script', plugins_url( '../js/copy-key.js', __FILE__ ), array( 'jquery' ), Pdf_Forms_For_WPForms::VERSION );
+			wp_localize_script( 'pdf_forms_for_wpforms_copy_key_script', 'pdf_forms_for_wpforms_copy_key', array(
+				'__key_copy_btn_label' => __( 'copy key', 'pdf-forms-for-wpforms' ),
+				'__key_copied_btn_label' => __( 'copied!', 'pdf-forms-for-wpforms' ),
+			) );
+			wp_enqueue_script( 'pdf_forms_for_wpforms_copy_key_script' );
+			
+			wp_enqueue_script( 'pdf_forms_filler_spinner_script' );
+			wp_enqueue_style( 'pdf_forms_filler_spinner_style' );
+			
+			wp_register_script( 'pdf_forms_for_wpforms_pdfninja_panel_script', plugins_url( '../js/pdf-ninja-settings.js', __FILE__ ), array('jquery'), Pdf_Forms_For_WPForms::VERSION );
+			wp_register_style( 'pdf_forms_for_wpforms_pdfninja_panel_style', plugins_url( '../css/pdf-ninja-settings.css', __FILE__ ), array( ), Pdf_Forms_For_WPForms::VERSION );
+			wp_localize_script( 'pdf_forms_for_wpforms_pdfninja_panel_script', 'pdf_forms_for_wpforms', array(
+				'ajax_url' => admin_url( 'admin-ajax.php' ),
+				'ajax_nonce' => wp_create_nonce( 'pdf-forms-for-wpforms-ajax-nonce' ),
+				'__Unknown_error' => __( 'Unknown error', 'pdf-forms-for-wpforms' ),
+			) );
+			wp_enqueue_script( 'pdf_forms_for_wpforms_pdfninja_panel_script' );
+			wp_enqueue_style( 'pdf_forms_for_wpforms_pdfninja_panel_style' );
+		}
 	}
 	
 	/**
@@ -45,7 +60,7 @@ class WPForms_Pdf_Ninja extends Pdf_Forms_For_WPForms_Service
 			self::VIEW => array(
 				'name'   => esc_html__( 'Pdf.Ninja', 'pdf-forms-for-wpforms' ),
 				'form'   => true,
-				'submit' => esc_html__( 'Save Settings', 'wpforms-lite' ),
+				'submit' => esc_html__( 'Save Settings', 'pdf-forms-for-wpforms' ),
 			)
 		);
 		
@@ -75,6 +90,7 @@ class WPForms_Pdf_Ninja extends Pdf_Forms_For_WPForms_Service
 				'id'       => self::VIEW . '-api_key',
 				'name'     => esc_html__( 'API Key', 'pdf-forms-for-wpforms' ),
 				'type'     => 'text',
+				'desc'     => '<button class="copy-pdf-ninja-key-btn wpforms-btn wpforms-btn-md">' . esc_html__( 'copy key', 'pdf-forms-for-wpforms' ) . '</button>',
 				'filter'   => function($value, $id, $field, $prev_value) { return empty($value) ? $prev_value : $value; }
 			),
 			self::VIEW . '-request_new_key_form' => array(

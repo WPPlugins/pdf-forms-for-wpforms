@@ -3,7 +3,7 @@
  * Plugin Name: PDF Forms Filler for WPForms
  * Plugin URI: https://pdfformsfiller.org/
  * Description: Build WPForms from PDF forms. Get PDFs filled automatically and attached to email messages and/or website responses on form submissions.
- * Version: 1.1.1
+ * Version: 1.1.2
  * Requires at least: 5.4
  * Requires PHP: 5.5
  * Author: Maximum.Software
@@ -21,7 +21,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 {
 	class Pdf_Forms_For_WPForms
 	{
-		const VERSION = '1.1.1';
+		const VERSION = '1.1.2';
 		const MIN_WPFORMS_VERSION = '1.6.9';
 		const MAX_WPFORMS_VERSION = '1.8.99';
 		private static $BLACKLISTED_WPFORMS_VERSIONS = array();
@@ -86,7 +86,11 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			add_filter( 'cron_schedules', array( $this, 'cron_schedules' ) );
 			
 			if( $service = $this->get_service() )
+			{
 				$service->plugin_init();
+				if( $service != $this->pdf_ninja_service )
+					$this->pdf_ninja_service->plugin_init();
+			}
 		}
 		
 		/*
@@ -194,31 +198,37 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 		 */
 		public function admin_notices()
 		{
-			if( ! class_exists('WPForms') && current_user_can( 'install_plugins' ) && current_user_can( 'activate_plugins' ) )
+			if( ! class_exists('WPForms') || ! defined( 'WPFORMS_VERSION' ) )
 			{
-				echo Pdf_Forms_For_WPForms::render_error_notice( 'wpf-not-installed', array(
-					'label'   => esc_html__( "PDF Forms Filler for WPForms Error", 'pdf-forms-for-wpforms' ),
-					'message' => esc_html__( "The required plugin 'WPForms' version is not installed!", 'pdf-forms-for-wpforms' ),
-				) );
+				if( current_user_can( 'install_plugins' ) && current_user_can( 'activate_plugins' ) )
+					echo Pdf_Forms_For_WPForms::render_error_notice( 'wpf-not-installed', array(
+						'label'   => esc_html__( "PDF Forms Filler for WPForms Error", 'pdf-forms-for-wpforms' ),
+						'message' => esc_html__( "The required plugin 'WPForms' version is not installed!", 'pdf-forms-for-wpforms' ),
+					) );
 				return;
 			}
 			
-			if( ! defined( 'WPFORMS_VERSION' ) || ! $this->is_wpf_version_supported( WPFORMS_VERSION ) && current_user_can( 'update_plugins' ) )
-				echo Pdf_Forms_For_WPForms::render_warning_notice( 'unsupported-wpf-version-'.WPFORMS_VERSION, array(
-					'label'   => esc_html__( "PDF Forms Filler for WPForms Warning", 'pdf-forms-for-wpforms' ),
-					'message' =>
-						self::replace_tags(
-							esc_html__( "The currently installed version of 'WPForms' plugin ({current-wpforms-version}) may not be supported by the current version of 'PDF Forms Filler for WPForms' plugin ({current-plugin-version}), please switch to 'WPForms' plugin version {supported-wpforms-version} or below to ensure that 'PDF Forms Filler for WPForms' plugin would work correctly.", 'pdf-forms-for-wpforms' ),
-							array(
-								'current-wpforms-version' => esc_html( defined( 'WPFORMS_VERSION' ) ? WPFORMS_VERSION : __( "Unknown version", 'pdf-forms-for-wpforms' ) ),
-								'current-plugin-version' => esc_html( self::VERSION ),
-								'supported-wpforms-version' => esc_html( self::MAX_WPFORMS_VERSION ),
-							)
-						),
-				) );
+			if( ! $this->is_wpf_version_supported( WPFORMS_VERSION ) )
+				if( current_user_can( 'update_plugins' ) )
+					echo Pdf_Forms_For_WPForms::render_warning_notice( 'unsupported-wpf-version-'.WPFORMS_VERSION, array(
+						'label'   => esc_html__( "PDF Forms Filler for WPForms Warning", 'pdf-forms-for-wpforms' ),
+						'message' =>
+							self::replace_tags(
+								esc_html__( "The currently installed version of 'WPForms' plugin ({current-wpforms-version}) may not be supported by the current version of 'PDF Forms Filler for WPForms' plugin ({current-plugin-version}), please switch to 'WPForms' plugin version {supported-wpforms-version} or below to ensure that 'PDF Forms Filler for WPForms' plugin would work correctly.", 'pdf-forms-for-wpforms' ),
+								array(
+									'current-wpforms-version' => esc_html( defined( 'WPFORMS_VERSION' ) ? WPFORMS_VERSION : __( "Unknown version", 'pdf-forms-for-wpforms' ) ),
+									'current-plugin-version' => esc_html( self::VERSION ),
+									'supported-wpforms-version' => esc_html( self::MAX_WPFORMS_VERSION ),
+								)
+							),
+					) );
 			
 			if( $service = $this->get_service() )
+			{
 				$service->admin_notices();
+				if( $service != $this->pdf_ninja_service )
+					$this->pdf_ninja_service->admin_notices();
+			}
 		}
 		
 		/**
@@ -366,13 +376,13 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				
 				$service = $this->get_service();
 				
+				// TODO: get email from form, remove email setting
 				if( empty( $email = wpforms_setting( WPForms_Pdf_Ninja::VIEW . '-email' ) ) )
 					$email = null;
 				else
 					$email = sanitize_email( $email );
 				
 				$service->set_key( $key = $service->generate_key( $email ) );
-				$service->update_wpforms_settings_value( WPForms_Pdf_Ninja::VIEW . '-api_key', $key );
 			}
 			catch ( Exception $e )
 			{
@@ -385,7 +395,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			wp_send_json_success();
 		}
 		
-		const DEFAULT_PDF_OPTIONS = array( 'skip_empty' => false, 'flatten' => false, 'notifications' => array( 1 ), 'confirmations' => array(), 'filename' => "", 'save_directory'=> "" );
+		const DEFAULT_PDF_OPTIONS = array( 'skip_empty' => false, 'flatten' => false, 'notifications' => array( ), 'confirmations' => array(), 'filename' => "", 'save_directory'=> "" );
 		
 		/**
 		 * Hook that runs on wpform save action to validate plugin data
@@ -1476,7 +1486,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			try
 			{
 				$service = $this->get_service();
-				if( $service && is_callable( array( $service, 'form_notices' ) ) )
+				if( $service )
 					$messages .= $service->form_notices();
 				
 				if( isset( $instance->form_data['pdf-forms-for-wpforms-form-settings'] ) && isset( $instance->form_data['pdf-forms-for-wpforms-form-settings']['data'] ) )
@@ -1522,10 +1532,11 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 					"",
 					array(
 						'class' => 'pdf-form-data-box',
+						'readonly' => 'readonly', // TODO: switch to input type="hidden" instead
 					),
 					false
 				),
-				'preload-data' => "<div class='preload-data'>".esc_html(self::json_encode($preload_data))."</div>",
+				'preload-data' => esc_html( self::json_encode( $preload_data ) ),
 				'messages' => $messages,
 				'instructions' => esc_html__( "You can use this section to attach a PDF file to your form, insert new form fields into your form, and link them to fields in the PDF file. You can also embed images (from URLs or attached files) into the PDF file. Changes here are applied when the form is saved.", 'pdf-forms-for-wpforms' ),
 				'attach-pdf' => esc_html__( "Attach a PDF File", 'pdf-forms-for-wpforms' ),
@@ -1558,7 +1569,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				'page' => esc_html__( 'Page', 'pdf-forms-for-wpforms' ),
 				'image-region-selection-hint' => esc_html__( 'Select a region where the image needs to be embeded.', 'pdf-forms-for-wpforms' ),
 				'add-smart-tags' => esc_html__( 'Add smart-tags:', 'pdf-forms-for-wpforms' ),
-				'show-smart-tags' => esc_html__( 'Show Smart Tags', 'wpforms-lite' ),
+				'show-smart-tags' => esc_html__( 'Show Smart Tags', 'pdf-forms-for-wpforms' ),
 				'help-message' => self::replace_tags(
 					esc_html__( "Have a question/comment/problem?  Feel free to use {a-href-forum}the support forum{/a}.", 'pdf-forms-for-wpforms' ),
 					array(
@@ -1582,11 +1593,11 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			if( ! class_exists('WPForms') || ! defined( 'WPFORMS_VERSION' ) )
 				return;
 			
+			wp_register_script( 'pdf_forms_filler_spinner_script', plugin_dir_url(__FILE__) . 'js/spinner.js', array('jquery'), '1.0.0' );
+			wp_register_style( 'pdf_forms_filler_spinner_style', plugin_dir_url( __FILE__ ) . 'css/spinner.css', array(), '1.0.0' );
+			
 			if( false !== strpos( $hook, 'wpforms' ) )
 			{
-				wp_register_script( 'pdf_forms_filler_spinner_script', plugin_dir_url(__FILE__) . 'js/spinner.js', array('jquery'), '1.0.0' );
-				wp_register_style( 'pdf_forms_filler_spinner_style', plugin_dir_url( __FILE__ ) . 'css/spinner.css', array(), '1.0.0' );
-				
 				if( wpforms_is_admin_page( 'builder' ) )
 				{
 					wp_register_style( 'select2', plugin_dir_url( __FILE__ ) . 'css/select2.min.css', array(), '4.0.13' );
@@ -1625,20 +1636,19 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 					
 					wp_enqueue_media();
 					
-					wp_enqueue_script( array( 'pdf_forms_for_wpforms_admin_utils_script', 'pdf_forms_for_wpforms_admin_script' ) );
+					wp_enqueue_script( 'pdf_forms_for_wpforms_admin_script' );
 					wp_enqueue_style( 'pdf_forms_for_wpforms_admin_style' );
 					
 					wp_enqueue_script( 'pdf_forms_filler_spinner_script' );
 					wp_enqueue_style( 'pdf_forms_filler_spinner_style' );
 				}
-				else if( wpforms_is_admin_page( 'settings' ) )
-				{
-					if( $service = $this->get_service() )
-						$service->admin_enqueue_scripts();
-					
-					wp_enqueue_script( 'pdf_forms_filler_spinner_script' );
-					wp_enqueue_style( 'pdf_forms_filler_spinner_style' );
-				}
+			}
+			
+			if( $service = $this->get_service() )
+			{
+				$service->admin_enqueue_scripts( $hook );
+				if( $service != $this->pdf_ninja_service )
+					$this->pdf_ninja_service->admin_enqueue_scripts( $hook );
 			}
 		}
 		
