@@ -3,7 +3,7 @@
  * Plugin Name: PDF Forms Filler for WPForms
  * Plugin URI: https://pdfformsfiller.org/
  * Description: Build WPForms from PDF forms. Get PDFs filled automatically and attached to email messages and/or website responses on form submissions.
- * Version: 1.1.4
+ * Version: 1.1.5
  * Requires at least: 5.4
  * Requires PHP: 5.5
  * Author: Maximum.Software
@@ -21,7 +21,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 {
 	class Pdf_Forms_For_WPForms
 	{
-		const VERSION = '1.1.4';
+		const VERSION = '1.1.5';
 		const MIN_WPFORMS_VERSION = '1.6.9';
 		const MAX_WPFORMS_VERSION = '1.8.99';
 		private static $BLACKLISTED_WPFORMS_VERSIONS = array();
@@ -328,7 +328,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 		 */
 		public static function get_meta( $post_id, $key )
 		{
-			$value = get_post_meta( $post_id, "pdf-forms-for-wpforms" . $key, $single=true );
+			$value = get_post_meta( $post_id, "pdf-forms-for-wpforms-" . $key, $single=true );
 			if( $value === '' )
 				return null;
 			return $value;
@@ -339,16 +339,16 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 		 */
 		public static function set_meta( $post_id, $key, $value )
 		{
-			$oldval = get_post_meta( $post_id, "pdf-forms-for-wpforms" . $key, true );
+			$oldval = get_post_meta( $post_id, "pdf-forms-for-wpforms-" . $key, true );
 			if( $oldval !== '' && $value === null)
-				delete_post_meta( $post_id, "pdf-forms-for-wpforms" . $key );
+				delete_post_meta( $post_id, "pdf-forms-for-wpforms-" . $key );
 			else
 			{
 				// wp bug workaround
 				// https://developer.wordpress.org/reference/functions/update_post_meta/#workaround
 				$fixed_value = wp_slash( $value );
 				
-				update_post_meta( $post_id, "pdf-forms-for-wpforms" . $key, $fixed_value, $oldval );
+				update_post_meta( $post_id, "pdf-forms-for-wpforms-" . $key, $fixed_value, $oldval );
 			}
 			return $value;
 		}
@@ -358,7 +358,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 		 */
 		public static function unset_meta( $post_id, $key )
 		{
-			delete_post_meta( $post_id, "pdf-forms-for-wpforms" . $key );
+			delete_post_meta( $post_id, "pdf-forms-for-wpforms-" . $key );
 		}
 		
 		/**
@@ -405,181 +405,183 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			try
 			{
 				$post_content = json_decode( stripslashes( $post['post_content'] ), true );
-				if( is_array( $post_content ) )
+				if( ! is_array( $post_content ) )
+					throw new Exception(
+							__( "Missing post content", 'pdf-forms-for-wpforms' ),
+						);
+				
+				if( isset( $post_content['fields'] ) )
+					$wpf_fields = $post_content['fields'];
+				else
+					$wpf_fields = array();
+				
+				// check form settings
+				if( isset( $post_content['pdf-forms-for-wpforms-form-settings'] ) && isset( $post_content['pdf-forms-for-wpforms-form-settings']['data'] ) )
 				{
-					if( isset( $post_content['fields'] ) )
-						$wpf_fields = $post_content['fields'];
-					else
-						$wpf_fields = array();
+					$data = self::decode_form_settings( $post_content['pdf-forms-for-wpforms-form-settings']['data'] );
 					
-					// check form settings
-					if( isset( $post_content['pdf-forms-for-wpforms-form-settings'] ) && isset( $post_content['pdf-forms-for-wpforms-form-settings']['data'] ) )
+					// check attachments
+					$attachments = array();
+					if( isset( $data['attachments'] ) && is_array( $data['attachments'] ) )
 					{
-						$data = self::decode_form_settings( $post_content['pdf-forms-for-wpforms-form-settings']['data'] );
-						
-						// check attachments
-						$attachments = array();
-						if( isset( $data['attachments'] ) && is_array( $data['attachments'] ) )
+						foreach( $data['attachments'] as $attachment )
 						{
-							foreach( $data['attachments'] as $attachment )
+							$attachment_id = $attachment['attachment_id'];
+							
+							// check permissions
+							if( ! wpforms_current_user_can( 'edit_post', $attachment_id ) )
+								continue;
+							
+							// check options
+							if( !isset( $attachment['options'] ) || !is_array( $attachment['options'] ) )
+								$attachment['options'] = array();
+							else
 							{
-								$attachment_id = $attachment['attachment_id'];
-								
-								// check permissions
-								if( ! wpforms_current_user_can( 'edit_post', $attachment_id ) )
-									continue;
-								
-								// check options
-								if( !isset( $attachment['options'] ) || !is_array( $attachment['options'] ) )
-									$attachment['options'] = array();
-								else
+								// add missing options
+								foreach( self::DEFAULT_PDF_OPTIONS as $option_name => $option_value )
 								{
-									// add missing options
-									foreach( self::DEFAULT_PDF_OPTIONS as $option_name => $option_value )
+									if( !isset( $attachment['options'][$option_name] ) )
+										$attachment['options'][$option_name] = $option_value;
+								}
+								
+								// remove non-existing options
+								foreach( $attachment['options'] as $option_name => $option_value )
+								{
+									if( !isset( self::DEFAULT_PDF_OPTIONS[$option_name] ) )
+										unset( $attachment['options'][$option_name] );
+								}
+								
+								// check skip_empty to make sure it is a boolean value
+								if( isset( $attachment['options']['skip_empty'] ) && !is_bool( $attachment['options']['skip_empty'] ) )
+									$attachment['options']['skip_empty'] = boolval( $attachment['options']['skip_empty'] );
+								
+								// check flatten to make sure it is a boolean value
+								if( isset( $attachment['options']['flatten'] ) && !is_bool( $attachment['options']['flatten'] ) )
+									$attachment['options']['flatten'] = boolval( $attachment['options']['flatten'] );
+								
+								// check notifications
+								if( isset( $attachment['options']['notifications'] ) )
+								{
+									if( !is_array( $option_value ) )
+										$option_value = array();
+									foreach( $option_value as $notification_id => $notification )
 									{
-										if( !isset( $attachment['options'][$option_name] ) )
-											$attachment['options'][$option_name] = $option_value;
-									}
-									
-									// remove non-existing options
-									foreach( $attachment['options'] as $option_name => $option_value )
-									{
-										if( !isset( self::DEFAULT_PDF_OPTIONS[$option_name] ) )
-											unset( $attachment['options'][$option_name] );
-									}
-									
-									// check skip_empty to make sure it is a boolean value
-									if( isset( $attachment['options']['skip_empty'] ) && !is_bool( $attachment['options']['skip_empty'] ) )
-										$attachment['options']['skip_empty'] = boolval( $attachment['options']['skip_empty'] );
-									
-									// check flatten to make sure it is a boolean value
-									if( isset( $attachment['options']['flatten'] ) && !is_bool( $attachment['options']['flatten'] ) )
-										$attachment['options']['flatten'] = boolval( $attachment['options']['flatten'] );
-									
-									// check notifications
-									if( isset( $attachment['options']['notifications'] ) )
-									{
-										if( !is_array( $option_value ) )
-											$option_value = array();
-										foreach( $option_value as $notification_id => $notification )
-										{
-											// check to make sure this notification is valid
-											if( !isset( $post_content['notifications'][$notification_id] ) )
-												unset( $attachment['options']['notifications'][$notification_id] );
-										}
-									}
-									
-									// check confirmations
-									if( isset( $attachment['options']['confirmations'] ) )
-									{
-										if( !is_array( $option_value ) )
-											$option_value = array();
-										foreach( $option_value as $confirmation_id => $confirmation )
-										{
-											// check to make sure this confirmation is valid
-											if( !isset( $post_content['confirmations'][$confirmation_id] ) )
-												unset( $attachment['options']['confirmations'][$confirmation_id] );
-										}
+										// check to make sure this notification is valid
+										if( !isset( $post_content['notifications'][$notification_id] ) )
+											unset( $attachment['options']['notifications'][$notification_id] );
 									}
 								}
 								
-								$attachments[$attachment_id] = $attachment;
-							}
-						}
-						$data['attachments'] = $attachments;
-						
-						// process mappings
-						$mappings = array();
-						if( isset( $data['mappings'] ) && is_array( $data['mappings'] ) )
-						{
-							foreach( $data['mappings'] as $mapping )
-							{
-								if( isset( $mapping['wpf_field'] ) && isset( $mapping['pdf_field'] ) )
+								// check confirmations
+								if( isset( $attachment['options']['confirmations'] ) )
 								{
-									// make sure wpforms field exists
-									$exists = false;
-									foreach( $wpf_fields as $field )
-										if( isset( $field['id'] ) && $field['id'] == $mapping['wpf_field'] )
-										{
-											$exists = true;
-											break;
-										}
-									if( ! $exists )
-										continue;
-									
-									// TODO: make sure pdf field exists
-									
-									$mappings[] = array( 'wpf_field' => $mapping['wpf_field'], 'pdf_field' => $mapping['pdf_field'] );
-								}
-								
-								
-								if( isset( $mapping['smart_tags'] ) && isset( $mapping['pdf_field'] ) )
-								{
-									$mappings[] = array( 'smart_tags' => $mapping['smart_tags'], 'pdf_field' => $mapping['pdf_field'] );
+									if( !is_array( $option_value ) )
+										$option_value = array();
+									foreach( $option_value as $confirmation_id => $confirmation )
+									{
+										// check to make sure this confirmation is valid
+										if( !isset( $post_content['confirmations'][$confirmation_id] ) )
+											unset( $attachment['options']['confirmations'][$confirmation_id] );
+									}
 								}
 							}
+							
+							$attachments[$attachment_id] = $attachment;
 						}
-						$data['mappings'] = $mappings;
-						
-						// process embeds
-						$embeds = array();
-						if( isset( $data['embeds'] ) && is_array( $data['embeds'] ) )
+					}
+					$data['attachments'] = $attachments;
+					
+					// process mappings
+					$mappings = array();
+					if( isset( $data['mappings'] ) && is_array( $data['mappings'] ) )
+					{
+						foreach( $data['mappings'] as $mapping )
 						{
-							foreach( $data['embeds'] as $embed )
+							if( isset( $mapping['wpf_field'] ) && isset( $mapping['pdf_field'] ) )
 							{
-								if( ! isset( $embed['attachment_id'] ) )
+								// make sure wpforms field exists
+								$exists = false;
+								foreach( $wpf_fields as $field )
+									if( isset( $field['id'] ) && $field['id'] == $mapping['wpf_field'] )
+									{
+										$exists = true;
+										break;
+									}
+								if( ! $exists )
 									continue;
 								
-								if( ! isset( $embed['smart_tags'] ) && ! isset( $embed['wpf_field'] ) )
-									continue;
+								// TODO: make sure pdf field exists
 								
-								// make sure attachment exists
-								if( ! isset( $data['attachments'][ $embed['attachment_id'] ] ) && $embed['attachment_id'] !== 'all' )
-									continue;
-								
-								if( isset( $embed['wpf_field'] ) )
-								{
-									// make sure wpforms field exists
-									$exists = false;
-									foreach( $wpf_fields as $field )
-										if( isset( $field['id'] ) && $field['id'] == $embed['wpf_field'] )
-										{
-											$exists = true;
-											break;
-										}
-									if( ! $exists )
-										continue;
-								}
-								
-								// TODO: make sure pdf page exists
-								// TODO: check insertion position and size
-								
-								if( isset( $embed['smart_tags'] ) )
-									$embed['smart_tags'] = strval( $embed['smart_tags'] );
-								
-								// TODO: don't reuse user input but create a new array with checked data
-								$embeds[] = $embed;
+								$mappings[] = array( 'wpf_field' => $mapping['wpf_field'], 'pdf_field' => $mapping['pdf_field'] );
+							}
+							
+							
+							if( isset( $mapping['smart_tags'] ) && isset( $mapping['pdf_field'] ) )
+							{
+								$mappings[] = array( 'smart_tags' => $mapping['smart_tags'], 'pdf_field' => $mapping['pdf_field'] );
 							}
 						}
-						$data['embeds'] = $embeds;
-						
-						// process value mappings
-						if( !isset( $data['value_mappings'] ) || !is_array( $data['value_mappings'] ) )
-							$data['value_mappings'] = array();
-						else
+					}
+					$data['mappings'] = $mappings;
+					
+					// process embeds
+					$embeds = array();
+					if( isset( $data['embeds'] ) && is_array( $data['embeds'] ) )
+					{
+						foreach( $data['embeds'] as $embed )
 						{
-							$value_mappings = array();
-							foreach( $data['value_mappings'] as $value_mapping )
-								if( isset( $value_mapping['pdf_field'] ) && isset( $value_mapping['wpf_value'] ) && isset( $value_mapping['pdf_value'] ) )
-									$value_mappings[] = array( 'pdf_field' => $value_mapping['pdf_field'], 'wpf_value' => $value_mapping['wpf_value'], 'pdf_value' => $value_mapping['pdf_value'] );
-							$data['value_mappings'] = $value_mappings;
+							if( ! isset( $embed['attachment_id'] ) )
+								continue;
+							
+							if( ! isset( $embed['smart_tags'] ) && ! isset( $embed['wpf_field'] ) )
+								continue;
+							
+							// make sure attachment exists
+							if( ! isset( $data['attachments'][ $embed['attachment_id'] ] ) && $embed['attachment_id'] !== 'all' )
+								continue;
+							
+							if( isset( $embed['wpf_field'] ) )
+							{
+								// make sure wpforms field exists
+								$exists = false;
+								foreach( $wpf_fields as $field )
+									if( isset( $field['id'] ) && $field['id'] == $embed['wpf_field'] )
+									{
+										$exists = true;
+										break;
+									}
+								if( ! $exists )
+									continue;
+							}
+							
+							// TODO: make sure pdf page exists
+							// TODO: check insertion position and size
+							
+							if( isset( $embed['smart_tags'] ) )
+								$embed['smart_tags'] = strval( $embed['smart_tags'] );
+							
+							// TODO: don't reuse user input but create a new array with checked data
+							$embeds[] = $embed;
 						}
-						
-						$post_content['pdf-forms-for-wpforms-form-settings']['data'] = self::encode_form_settings( $data );
+					}
+					$data['embeds'] = $embeds;
+					
+					// process value mappings
+					if( !isset( $data['value_mappings'] ) || !is_array( $data['value_mappings'] ) )
+						$data['value_mappings'] = array();
+					else
+					{
+						$value_mappings = array();
+						foreach( $data['value_mappings'] as $value_mapping )
+							if( isset( $value_mapping['pdf_field'] ) && isset( $value_mapping['wpf_value'] ) && isset( $value_mapping['pdf_value'] ) )
+								$value_mappings[] = array( 'pdf_field' => $value_mapping['pdf_field'], 'wpf_value' => $value_mapping['wpf_value'], 'pdf_value' => $value_mapping['pdf_value'] );
+						$data['value_mappings'] = $value_mappings;
 					}
 					
-					$post['post_content'] = wpforms_encode( $post_content );
+					$post_content['pdf-forms-for-wpforms-form-settings']['data'] = self::encode_form_settings( $data );
 				}
+				
+				$post['post_content'] = wpforms_encode( $post_content );
 				
 				return $post;
 			}
@@ -603,37 +605,37 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 		 */
 		public static function get_mime_type( $filepath )
 		{
+			if( ! is_file( $filepath ) )
+				return null;
+			
 			$mimetype = null;
 			
-			if( file_exists( $filepath ) )
+			if( function_exists( 'finfo_open' ) )
 			{
-				if( function_exists( 'finfo_open' ) )
+				if( version_compare( phpversion(), "5.3" ) < 0 )
 				{
-					if( version_compare( phpversion(), "5.3" ) < 0 )
+					$finfo = finfo_open( FILEINFO_MIME );
+					if( $finfo )
 					{
-						$finfo = finfo_open( FILEINFO_MIME );
-						if( $finfo )
-						{
-							$mimetype = finfo_file( $finfo, $filepath );
-							$mimetype = explode( ";", $mimetype );
-							$mimetype = reset( $mimetype );
-							finfo_close( $finfo );
-						}
-					}
-					else
-					{
-						$finfo = finfo_open( FILEINFO_MIME_TYPE );
-						if( $finfo )
-						{
-							$mimetype = finfo_file( $finfo, $filepath );
-							finfo_close( $finfo );
-						}
+						$mimetype = finfo_file( $finfo, $filepath );
+						$mimetype = explode( ";", $mimetype );
+						$mimetype = reset( $mimetype );
+						finfo_close( $finfo );
 					}
 				}
-				
-				if( ! $mimetype && function_exists( 'mime_content_type' ) )
-					$mimetype = mime_content_type( $filepath );
+				else
+				{
+					$finfo = finfo_open( FILEINFO_MIME_TYPE );
+					if( $finfo )
+					{
+						$mimetype = finfo_file( $finfo, $filepath );
+						finfo_close( $finfo );
+					}
+				}
 			}
+			
+			if( ! $mimetype && function_exists( 'mime_content_type' ) )
+				$mimetype = mime_content_type( $filepath );
 			
 			// fallback
 			if( ! $mimetype )
@@ -642,6 +644,9 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				if( isset( $type['type'] ) )
 					$mimetype = $type['type'];
 			}
+			
+			if( ! $mimetype )
+				return 'application/octet-stream';
 			
 			return $mimetype;
 		}
@@ -659,8 +664,8 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				$home_path = trailingslashit( realpath( dirname(__FILE__) . '/../../../' ) );
 				$sourcepath = realpath( $home_path . $path );
 				if( $home_path && $sourcepath && substr( $sourcepath, 0, strlen( $home_path ) ) == $home_path )
-					if( file_exists( $sourcepath ) )
-						if( copy($sourcepath, $filepath) )
+					if( is_file( $sourcepath ) )
+						if( copy( $sourcepath, $filepath ) )
 						{
 							$mimetype = self::get_mime_type( $sourcepath );
 							return;
@@ -697,7 +702,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			fwrite( $handle, $body );
 			fclose( $handle );
 			
-			if( ! file_exists( $filepath ) )
+			if( ! is_file( $filepath ) )
 				throw new Exception( __( "Failed to create file", 'pdf-forms-for-wpforms' ) );
 		}
 		
@@ -1283,6 +1288,11 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 					$storage = $this->get_storage();
 					foreach( $files as $id => $filedata )
 					{
+						// if we are sending the notification asynchronously then we need to keep a copy of the filled pdf file around for a little bit until the notification is sent
+						// TODO: the problem is that the notification may get delayed for longer than the file would be available
+						$file = $this->get_downloads()->add_file( $filedata['file'], $filedata['filename'], array() );
+						$this->wpforms_mail_attachments[$id]['file'] = $file['filepath'];
+						
 						$save_directory = strval( $filedata['options']['save_directory'] );
 						if( $save_directory !== "" )
 						{
@@ -1321,6 +1331,9 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 						if( $create_download_link )
 							$this->get_downloads()->add_file( $filedata['file'], $filedata['filename'], array( 'confirmations' => $filedata['options']['confirmations'] ) );
 					}
+					
+					// make sure to enable cron if it is down so that old files get cleaned up
+					$this->enable_cron();
 				}
 			}
 			catch( Exception $e )
@@ -1903,13 +1916,13 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				$attachment_path = "unknown";
 			
 			$filename = wp_unique_filename( $wp_upload_dir['path'], wp_basename( $attachment_path ).'.page'.intval($page).'.jpg' );
-			$filepath = $wp_upload_dir['path'] . "/$filename";
+			$filepath = trailingslashit( $wp_upload_dir['path'] ) . $filename;
 			
 			$service = $this->get_service();
 			if( $service )
 				$service->api_image( $filepath, $attachment_id, $page );
 			
-			$mimetype = self::get_mime_type( $filename );
+			$mimetype = self::get_mime_type( $filepath );
 			
 			$attachment = array(
 				'guid'           => $wp_upload_dir['url'] . '/' . $filename,
@@ -1936,8 +1949,8 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				if ( ! check_ajax_referer( 'pdf-forms-for-wpforms-ajax-nonce', 'nonce', false ) )
 					throw new Exception( __( "Nonce mismatch", 'pdf-forms-for-wpforms' ) );
 				
-				$attachment_id = isset( $_POST['attachment_id'] ) ? (int) $_POST['attachment_id'] : null;
-				$page = isset( $_POST['page'] ) ? (int) $_POST['page'] : null;
+				$attachment_id = isset( $_POST['attachment_id'] ) ? intval( $_POST['attachment_id'] ) : null;
+				$page = isset( $_POST['page'] ) ? intval( $_POST['page'] ) : null;
 				
 				if ( $page < 1 )
 					throw new Exception( __( "Invalid page number", 'pdf-forms-for-wpforms' ) );
