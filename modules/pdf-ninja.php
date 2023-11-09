@@ -221,6 +221,11 @@ class WPForms_Pdf_Ninja extends Pdf_Forms_For_WPForms_Service
 		if( $option !== false && is_array( $option ) && isset( $option['wpcf7_pdf_forms_pdfninja_key'] ) )
 			return $option['wpcf7_pdf_forms_pdfninja_key'];
 		
+		// from PDF Forms Filler for WooCommerce
+		$option = get_option( 'pdf-forms-for-woocommerce-settings-pdf-ninja-api-key' );
+		if( $option !== false )
+			return $option;
+		
 		return null;
 	}
 	
@@ -308,7 +313,7 @@ class WPForms_Pdf_Ninja extends Pdf_Forms_For_WPForms_Service
 	public function get_ignore_ssl_errors()
 	{
 		if( $this->ignore_ssl_errors === null )
-			$this->ignore_ssl_errors = (bool)wpforms_setting( self::VIEW . '-ignore_ssl_errors', false );
+			$this->ignore_ssl_errors = boolval( wpforms_setting( self::VIEW . '-ignore_ssl_errors', false ) );
 		
 		return $this->ignore_ssl_errors;
 	}

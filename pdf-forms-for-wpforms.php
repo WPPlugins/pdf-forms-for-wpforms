@@ -3,7 +3,7 @@
  * Plugin Name: PDF Forms Filler for WPForms
  * Plugin URI: https://pdfformsfiller.org/
  * Description: Build WPForms from PDF forms. Get PDFs filled automatically and attached to email messages and/or website responses on form submissions.
- * Version: 1.1.5
+ * Version: 1.1.6
  * Requires at least: 5.4
  * Requires PHP: 5.5
  * Author: Maximum.Software
@@ -21,7 +21,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 {
 	class Pdf_Forms_For_WPForms
 	{
-		const VERSION = '1.1.5';
+		const VERSION = '1.1.6';
 		const MIN_WPFORMS_VERSION = '1.6.9';
 		const MAX_WPFORMS_VERSION = '1.8.99';
 		private static $BLACKLISTED_WPFORMS_VERSIONS = array();
@@ -410,15 +410,30 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 							__( "Missing post content", 'pdf-forms-for-wpforms' ),
 						);
 				
-				if( isset( $post_content['fields'] ) )
-					$wpf_fields = $post_content['fields'];
-				else
-					$wpf_fields = array();
-				
 				// check form settings
 				if( isset( $post_content['pdf-forms-for-wpforms-form-settings'] ) && isset( $post_content['pdf-forms-for-wpforms-form-settings']['data'] ) )
 				{
 					$data = self::decode_form_settings( $post_content['pdf-forms-for-wpforms-form-settings']['data'] );
+					
+					if( isset( $post_content['settings'] ) )
+						$wpf_settings = $post_content['settings'];
+					if( ! is_array( $wpf_settings ) )
+						$wpf_settings = array();
+					
+					if( isset( $wpf_settings['notifications'] ) )
+						$wpf_notifications = $wpf_settings['notifications'];
+					if( ! is_array( $wpf_notifications ) )
+						$wpf_notifications = array();
+					
+					if( isset( $wpf_settings['confirmations'] ) )
+						$wpf_confirmations = $wpf_settings['confirmations'];
+					if( ! is_array( $wpf_confirmations ) )
+						$wpf_confirmations = array();
+					
+					if( isset( $post_content['fields'] ) )
+						$wpf_fields = $post_content['fields'];
+					if( ! is_array( $wpf_fields ) )
+						$wpf_fields = array();
 					
 					// check attachments
 					$attachments = array();
@@ -462,12 +477,13 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 								// check notifications
 								if( isset( $attachment['options']['notifications'] ) )
 								{
+									$option_value = $attachment['options']['notifications'];
 									if( !is_array( $option_value ) )
 										$option_value = array();
 									foreach( $option_value as $notification_id => $notification )
 									{
 										// check to make sure this notification is valid
-										if( !isset( $post_content['notifications'][$notification_id] ) )
+										if( ! isset($wpf_notifications[$notification] ) )
 											unset( $attachment['options']['notifications'][$notification_id] );
 									}
 								}
@@ -475,12 +491,13 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 								// check confirmations
 								if( isset( $attachment['options']['confirmations'] ) )
 								{
+									$option_value = $attachment['options']['confirmations'];
 									if( !is_array( $option_value ) )
 										$option_value = array();
 									foreach( $option_value as $confirmation_id => $confirmation )
 									{
 										// check to make sure this confirmation is valid
-										if( !isset( $post_content['confirmations'][$confirmation_id] ) )
+										if( ! isset( $wpf_confirmations[$confirmation] ) )
 											unset( $attachment['options']['confirmations'][$confirmation_id] );
 									}
 								}
@@ -1244,15 +1261,12 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 					}
 					$attachment_affected = $filling_data || count( $embeds_data ) > 0 || $options['flatten'];
 					
-					$filepath = get_attached_file( $attachment_id );
+					$destfilename = strval( $attachment['options']['filename'] );
+					if( $destfilename != "" )
+						$destfilename = strval( wpforms_process_smart_tags( $destfilename, $form_data, $wpform_fields, $entry_id ) );
+					if( $destfilename == "" )
+						$destfilename = sanitize_file_name( get_the_title( $attachment_id ) );
 					
-					$filename = strval( $attachment['options']['filename'] );
-					if ( $filename !== "" )
-						$destfilename = wpforms_process_smart_tags( $filename, $form_data, $wpform_fields, $entry_id );
-					else
-						$destfilename = $filepath;
-					
-					$destfilename = wp_basename( empty( $destfilename ) ? $filepath : $destfilename, '.pdf' );
 					$destfile = $this->create_tmp_filepath( $destfilename . '.pdf' );
 					
 					try
@@ -1266,7 +1280,19 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 								$filled = $service->api_fill_embed( $destfile, $attachment_id, $data, $embeds_data, $options );
 						
 						if( ! $filled )
-							copy( $filepath, $destfile );
+						{
+							$filepath = get_attached_file( $attachment_id );
+							if( empty( $filepath ) )
+							{
+								$fileurl = wp_get_attachment_url( $attachment_id );
+								if( empty( $fileurl ) )
+									throw new Exception( __( "Attachment file is not accessible", 'pdf-forms-for-wpforms' ) );
+								self::download_file( $fileurl, $destfile );
+							}
+							else
+								copy( $filepath, $destfile );
+						}
+						
 						$files[] = array( 'attachment_id' => $attachment_id, 'file' => $destfile, 'filename' => $destfilename . '.pdf', 'options' => $attachment['options'] );
 					}
 					catch(Exception $e)
@@ -1389,7 +1415,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 									esc_html__( "{icon} {a-href-url}{filename}{/a} {i}({size}){/i}", 'pdf-forms-for-wpforms' ),
 									array(
 										'icon' => '<span class="dashicons dashicons-download"></span>',
-										'a-href-url' => '<a href="' . esc_html( $file['url'] ) . '" download>',
+										'a-href-url' => '<a href="' . esc_attr( $file['url'] ) . '" download>',
 										'filename' => esc_html( $file['filename'] ),
 										'/a' => '</a>',
 										'i' => '<span class="file-size">',
@@ -1515,7 +1541,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 						
 						$attachments[] = array(
 							'attachment_id' => $attachment_id,
-							'filename' => wp_basename( get_attached_file( $attachment_id ) ),
+							'filename' => get_the_title( $attachment_id ),
 							'info' => $info,
 						);
 					}
@@ -1569,19 +1595,24 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				'save-directory'=> esc_html__( 'Path for saving filled PDF file:', 'pdf-forms-for-wpforms' ),
 				'leave-blank-to-disable'=> esc_html__( '(leave blank to disable this option)', 'pdf-forms-for-wpforms' ),
 				'field-mapping' => esc_html__( 'Field Mapper Tool', 'pdf-forms-for-wpforms' ),
-				'field-mapping-help' => esc_html__( 'This tool can be used to link form fields and smart tags with fields in the attached PDF files. WPForms fields can also be generated from PDF fields. When your users submit the form, input from form fields and other smart tags will be inserted into the correspoinding fields in the PDF file. WPForms to PDF field value mappings can also be created to enable the replacement of WPForms data when PDF fields are filled.', 'pdf-forms-for-wpforms' ),
+				'field-mapping-help' => esc_html__( 'This tool can be used to link form fields and smart tags to fields in the attached PDF files. WPForms fields can also be generated from PDF fields. When your users submit the form, input from form fields and other smart tags will be inserted into the corresponding fields in the PDF file. WPForms to PDF field value mappings can also be created to enable the replacement of WPForms data when PDF fields are filled.', 'pdf-forms-for-wpforms' ),
 				'pdf-field' => esc_html__( 'PDF field', 'pdf-forms-for-wpforms' ),
 				'wpf-field' => esc_html__( 'WPForms field / smart tags', 'pdf-forms-for-wpforms' ),
 				'add-mapping' => esc_html__( 'Add Mapping', 'pdf-forms-for-wpforms' ),
 				'delete-all-mappings' => esc_html__( 'Delete All', 'pdf-forms-for-wpforms' ),
 				'new-field' => esc_html__( 'New Field:', 'pdf-forms-for-wpforms' ),
 				'image-embedding' => esc_html__( 'Image Embedding Tool', 'pdf-forms-for-wpforms' ),
-				'image-embedding-help'=> esc_html__( 'This tool allows embedding images into PDF files.  Images are taken from field attachments or field values that are URLs.  You must select a PDF file, its page and draw a bounding box for image insertion.', 'pdf-forms-for-wpforms' ),
+				'image-embedding-help'=> esc_html__( 'This tool allows embedding of images into PDF files. Images are taken from field attachments or field values that are URLs. You can select a PDF file page and draw a bounding box for image insertion. Alternatively, you can insert your image in the center of every page.', 'pdf-forms-for-wpforms' ),
 				'add-wpf-field-embed' => esc_html__( 'Embed Image', 'pdf-forms-for-wpforms' ),
 				'delete-wpf-field-embed' => esc_html__( 'Delete', 'pdf-forms-for-wpforms' ),
 				'pdf-file' => esc_html__( 'PDF file', 'pdf-forms-for-wpforms' ),
 				'page' => esc_html__( 'Page', 'pdf-forms-for-wpforms' ),
 				'image-region-selection-hint' => esc_html__( 'Select a region where the image needs to be embeded.', 'pdf-forms-for-wpforms' ),
+				'top' => esc_html__( 'Top', 'pdf-forms-for-wpforms' ),
+				'left' => esc_html__( 'Left', 'pdf-forms-for-wpforms' ),
+				'width' => esc_html__( 'Width', 'pdf-forms-for-wpforms' ),
+				'height' => esc_html__( 'Height', 'pdf-forms-for-wpforms' ),
+				'pts' => esc_html__( 'pts', 'pdf-forms-for-wpforms' ),
 				'add-smart-tags' => esc_html__( 'Add smart-tags:', 'pdf-forms-for-wpforms' ),
 				'show-smart-tags' => esc_html__( 'Show Smart Tags', 'pdf-forms-for-wpforms' ),
 				'help-message' => self::replace_tags(
@@ -1814,7 +1845,8 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			// set up array keys so it is easier to search
 			$fields = array();
 			foreach( $info['fields'] as $field )
-				$fields[$field['name']] = $field;
+				if( isset( $field['name'] ) )
+					$fields[$field['name']] = $field;
 			$info['fields'] = $fields;
 			
 			$pages = array();
@@ -1843,23 +1875,6 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 		public static function json_encode( $value )
 		{
 			return json_encode( $value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
-		}
-		
-		/**
-		 * Multibyte trim
-		 */
-		public static function mb_trim( $str )
-		{
-			return preg_replace( '/(^\s+)|(\s+$)/us', '', $str );
-		}
-		
-		private static function escape_tag_value( $value )
-		{
-			$value = esc_attr( $value );
-			$escape_characters = array( "\\","]","|" );
-			$escape_table = array( '&#92;', '&#93;','&#124;' );
-			$value = str_replace( $escape_characters, $escape_table, $value );
-			return $value;
 		}
 		
 		/**
@@ -1905,17 +1920,13 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				return $old_attachment_id;
 			}
 			
-			if( ! ( ( $wp_upload_dir = wp_upload_dir() ) && false === $wp_upload_dir['error'] ) )
+			$wp_upload_dir = wp_upload_dir();
+			if( isset( $wp_upload_dir['error'] ) && false !== $wp_upload_dir['error'] )
 				throw new Exception( $wp_upload_dir['error'] );
+			if( ! isset( $wp_upload_dir['path'] ) || ! isset( $wp_upload_dir['url'] ) )
+				throw new Exception( __( "Failed to determine upload path", 'pdf-forms-for-wpforms' ) );
 			
-			$attachment_path = get_attached_file( $attachment_id );
-			
-			if( $attachment_path === false )
-				$attachment_path = wp_get_attachment_url( $attachment_id );
-			if( $attachment_path === false )
-				$attachment_path = "unknown";
-			
-			$filename = wp_unique_filename( $wp_upload_dir['path'], wp_basename( $attachment_path ).'.page'.intval($page).'.jpg' );
+			$filename = wp_unique_filename( $wp_upload_dir['path'], sanitize_file_name( get_the_title( $attachment_id ) ) . '.page' . strval( intval( $page ) ) . '.jpg' );
 			$filepath = trailingslashit( $wp_upload_dir['path'] ) . $filename;
 			
 			$service = $this->get_service();
@@ -1972,7 +1983,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			catch( Exception $e )
 			{
 				return wp_send_json( array(
-					'success'  => false,
+					'success' => false,
 					'error_message' => $e->getMessage(),
 					'error_location' => wp_basename( $e->getFile() ) . ":". $e->getLine(),
 				) );

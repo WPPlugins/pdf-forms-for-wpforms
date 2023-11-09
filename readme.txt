@@ -1,8 +1,8 @@
 === PDF Forms Filler for WPForms ===
-Version: 1.1.5
-Stable tag: 1.1.5
+Version: 1.1.6
+Stable tag: 1.1.6
 Requires at least: 5.4
-Tested up to: 6.2
+Tested up to: 6.4
 Requires PHP: 5.5
 Tags: pdf, form, filler, wpforms, attach, email, download
 Plugin URI: https://pdfformsfiller.org/
@@ -32,7 +32,7 @@ Requirements:
  * WPForms 1.6.9 or newer
  * Chrome 63, Firefox 58 (or equivalent) or newer
 
-Known problems:
+Known incompatible plugins:
 * [Imagify](https://wordpress.org/plugins/imagify/) (strips forms from PDF files)
 * [ShortPixel Image Optimizer](https://wordpress.org/plugins/shortpixel-image-optimiser/) (strips forms from PDF files)
 
@@ -47,6 +47,17 @@ Special thanks to the following sponsors of this plugin:
 4. Start using the 'PDF Forms' section in the WPForms editor under settings.
 
 == Changelog ==
+
+= 1.1.6 =
+
+* Release date: November 9, 2023
+
+* Fixed issues in page snapshot code
+* Improved remote attachment support
+* Fixed icon file
+* Auto-resize smart-tags textarea
+* Fixed an issue with text attachment options not being saved in certain cases
+* Other minor fixes and improvements
 
 = 1.1.5 =
 
@@ -104,7 +115,7 @@ Special thanks to the following sponsors of this plugin:
 
 == Frequently Asked Questions ==
 
-= Does this plugin allow my website users to work with PDF files? =
+= Does this plugin allow my website users to edit PDF files? =
 
 No. This plugin adds features to the [WPForms](https://wordpress.org/plugins/wpforms-lite/) interface in the WordPress Admin Panel only.
 
@@ -118,7 +129,15 @@ The field mapper tool allows you to map fields individually and, when needed, ge
 
 = My fields are not getting filled, what is wrong? =
 
-Make sure the mapping exists in the list of mappings and the field names match. If you reuploaded and reattached your PDF file and your mappings were using the old attachment ID then your mappings will no longer work and you will need to recreate them. Sometimes PDF form fields have validation scripts which prevent value with an incorrect format to be filled in. Date PDF fields must be [formatted with a smart tag](https://wpforms.com/developers/how-to-customize-date-format-in-the-date-smart-tag/).
+Make sure the mapping exists in the list of mappings and the field names match.
+
+If you attached an updated PDF file and your mappings were associated with the old attachment ID then those mappings will be deleted and you will need to recreate them.
+
+Sometimes PDF form fields have validation scripts which prevent value with an incorrect format to be filled in. Date PDF fields must be [formatted with a smart tag](https://wpforms.com/developers/how-to-customize-date-format-in-the-date-smart-tag/).
+
+= How do I update the attached PDF file without attaching a new version and losing attachment ID associated mappings and embeds? =
+
+Try using the [Enable Media Replace plugin](https://wordpress.org/plugins/enable-media-replace/) to replace the PDF file in-place in the Media Library.
 
 = My checkboxes and/or radio buttons are not getting filled, what is wrong? =
 
