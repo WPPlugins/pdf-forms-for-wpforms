@@ -1,6 +1,6 @@
 === PDF Forms Filler for WPForms ===
-Version: 1.1.6
-Stable tag: 1.1.6
+Version: 1.1.7
+Stable tag: 1.1.7
 Requires at least: 5.4
 Tested up to: 6.4
 Requires PHP: 5.5
@@ -23,6 +23,8 @@ This plugin allows WPForms users to add PDF attachments filled with form submiss
 If the PDF attachment has a PDF form, the plugin allows users to add fields to the WPForms form and/or link them to fields in the PDF. The plugin also allows the attached PDF files to be embedded with images supplied by the WPForms fields. The filled PDF files can be saved on the web server.
 
 When your website visitor submits your WPForms form, the form in the PDF file is filled with the form information, images are embedded and the resulting PDF file is attached to the WPForms notification. The resulting PDF file can also be downloaded by your website visitors if this option is enabled in your form's options.
+
+What makes this plugin special is its approach to preparing PDF files. It is not generating PDF documents from scratch. It modifies the original PDF document that was prepared using third party software and supplied to the plugin. This allows users the freedom to design exactly what they need and use their pre-existing documents.
 
 An external web API (https://pdf.ninja) is used for filling PDF forms (free usage has limitations).
 
@@ -47,6 +49,14 @@ Special thanks to the following sponsors of this plugin:
 4. Start using the 'PDF Forms' section in the WPForms editor under settings.
 
 == Changelog ==
+
+= 1.1.7 =
+
+* Release date: January 16, 2024
+
+* Removed needless file name prefix in confirmation downloads
+* Fixed possible issues with API communication caused by non-alphanumeric characters in request boundary
+* Other minor fixes and improvements
 
 = 1.1.6 =
 

@@ -1,5 +1,8 @@
 <?php
 
+if( ! defined( 'ABSPATH' ) )
+	return;
+
 class WPForms_Pdf_Ninja extends Pdf_Forms_For_WPForms_Service
 {
 	private static $instance = null;
@@ -100,7 +103,7 @@ class WPForms_Pdf_Ninja extends Pdf_Forms_For_WPForms_Service
 					Pdf_Forms_For_WPForms::render( "pdf-ninja-settings",
 						array(
 							'request-new-key-heading' => esc_html__( "Request new key from API", 'pdf-forms-for-wpforms' ),
-							'admin-email' => $this->get_admin_email(),
+							'admin-email' => esc_html( $this->get_admin_email() ),
 							'admin-email-label' => esc_html__( "Administrator's Email Address", 'pdf-forms-for-wpforms' ),
 							'get-new-key-label' => esc_html__( "Get new key", 'pdf-forms-for-wpforms' ),
 						)
@@ -133,11 +136,6 @@ class WPForms_Pdf_Ninja extends Pdf_Forms_For_WPForms_Service
 				'default'  => true
 			),
 		);
-		
-		// Set default value for first run
-		if( ! wpforms_setting( self::VIEW . '-api_key' ) )
-			try { $settings_fields[ self::VIEW . '-api_key' ][ 'default' ] = $this->get_key(); }
-			catch( Exception $e) {}
 		
 		return $settings_fields;
 	}
@@ -564,7 +562,7 @@ class WPForms_Pdf_Ninja extends Pdf_Forms_For_WPForms_Service
 			'key'    => $this->get_key(),
 		);
 		
-		$boundary = wp_generate_password( 24 );
+		$boundary = wp_generate_password( 48, $special_chars = false, $extra_special_chars = false );
 		
 		$payload = "";
 		
@@ -677,15 +675,7 @@ class WPForms_Pdf_Ninja extends Pdf_Forms_For_WPForms_Service
 		if( ! isset( $result['content'] ) || ! isset( $result['content_type'] ) || $result['content_type'] != 'image/jpeg' )
 			throw new Exception( __( "Pdf.Ninja API server did not send an expected response", 'pdf-forms-for-wpforms' ) );
 		
-		$handle = @fopen( $destfile, 'w' );
-		
-		if( ! $handle )
-			throw new Exception( __( "Failed to open file for writing", 'pdf-forms-for-wpforms' ) );
-		
-		fwrite( $handle, $result['content'] );
-		fclose( $handle );
-		
-		if( ! file_exists( $destfile ) )
+		if( file_put_contents( $destfile, $result['content'] ) === false || ! is_file( $destfile ) )
 			throw new Exception( __( "Failed to create file", 'pdf-forms-for-wpforms' ) );
 		
 		return true;
@@ -759,7 +749,7 @@ class WPForms_Pdf_Ninja extends Pdf_Forms_For_WPForms_Service
 				$params[$key] = $value;
 		}
 		
-		$boundary = wp_generate_password( 24 );
+		$boundary = wp_generate_password( 48, $special_chars = false, $extra_special_chars = false );
 		
 		$payload = "";
 		
@@ -791,15 +781,7 @@ class WPForms_Pdf_Ninja extends Pdf_Forms_For_WPForms_Service
 		if( ! isset( $result['content'] ) || ! isset( $result['content_type'] ) || $result['content_type'] != 'application/pdf' )
 			throw new Exception( __( "Pdf.Ninja API server did not send an expected response", 'pdf-forms-for-wpforms' ) );
 		
-		$handle = @fopen( $destfile, 'w' );
-		
-		if( ! $handle )
-			throw new Exception( __( "Failed to open file for writing", 'pdf-forms-for-wpforms' ) );
-		
-		fwrite( $handle, $result['content'] );
-		fclose( $handle );
-		
-		if( ! file_exists( $destfile ) )
+		if( file_put_contents( $destfile, $result['content'] ) === false || ! is_file( $destfile ) )
 			throw new Exception( __( "Failed to create file", 'pdf-forms-for-wpforms' ) );
 		
 		return true;

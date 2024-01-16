@@ -3,7 +3,7 @@
  * Plugin Name: PDF Forms Filler for WPForms
  * Plugin URI: https://pdfformsfiller.org/
  * Description: Build WPForms from PDF forms. Get PDFs filled automatically and attached to email messages and/or website responses on form submissions.
- * Version: 1.1.6
+ * Version: 1.1.7
  * Requires at least: 5.4
  * Requires PHP: 5.5
  * Author: Maximum.Software
@@ -14,6 +14,9 @@
  * License URI: https://www.gnu.org/licenses/gpl-3.0.html
  */
 
+if( ! defined( 'ABSPATH' ) )
+	return;
+
 require_once untrailingslashit( dirname( __FILE__ ) ) . '/inc/tgm-config.php';
 require_once untrailingslashit( dirname( __FILE__ ) ) . '/modules/wrapper.php';
 
@@ -21,7 +24,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 {
 	class Pdf_Forms_For_WPForms
 	{
-		const VERSION = '1.1.6';
+		const VERSION = '1.1.7';
 		const MIN_WPFORMS_VERSION = '1.6.9';
 		const MAX_WPFORMS_VERSION = '1.8.99';
 		private static $BLACKLISTED_WPFORMS_VERSIONS = array();
@@ -711,15 +714,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			
 			$body = wp_remote_retrieve_body( $response );
 			
-			$handle = @fopen( $filepath, 'w' );
-			
-			if( ! $handle )
-				throw new Exception( __( "Failed to open file for writing", 'pdf-forms-for-wpforms' ) );
-			
-			fwrite( $handle, $body );
-			fclose( $handle );
-			
-			if( ! is_file( $filepath ) )
+			if( file_put_contents( $filepath, $body ) === false || ! is_file( $filepath ) )
 				throw new Exception( __( "Failed to create file", 'pdf-forms-for-wpforms' ) );
 		}
 		
@@ -903,7 +898,8 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 							if( $parsed !== false )
 							{
 								$url_mimetype = $parsed['mime'];
-								file_put_contents( $filepath, $parsed['data'] );
+								if( file_put_contents( $filepath, $parsed['data'] ) === false || ! is_file( $filepath ) )
+									throw new Exception( __( "Failed to create file", 'pdf-forms-for-wpforms' ) );
 							}
 						}
 					}
@@ -1315,8 +1311,13 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 					foreach( $files as $id => $filedata )
 					{
 						// if we are sending the notification asynchronously then we need to keep a copy of the filled pdf file around for a little bit until the notification is sent
+						// we are going to share the file between notifications and confirmations
+						$file_metadata = array();
+						$create_download_link = sizeof( $filedata['options']['confirmations'] ) > 0;
+						if( $create_download_link )
+							$file_metadata['confirmations'] = $filedata['options']['confirmations'];
 						// TODO: the problem is that the notification may get delayed for longer than the file would be available
-						$file = $this->get_downloads()->add_file( $filedata['file'], $filedata['filename'], array() );
+						$file = $this->get_downloads()->add_file( $filedata['file'], $filedata['filename'], $file_metadata );
 						$this->wpforms_mail_attachments[$id]['file'] = $file['filepath'];
 						
 						$save_directory = strval( $filedata['options']['save_directory'] );
@@ -1352,10 +1353,6 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 							$storage->set_subpath( $save_directory );
 							$storage->save( $filedata['file'], $filedata['filename'] );
 						}
-						
-						$create_download_link = sizeof( $filedata['options']['confirmations'] ) > 0;
-						if( $create_download_link )
-							$this->get_downloads()->add_file( $filedata['file'], $filedata['filename'], array( 'confirmations' => $filedata['options']['confirmations'] ) );
 					}
 					
 					// make sure to enable cron if it is down so that old files get cleaned up
@@ -1602,7 +1599,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				'delete-all-mappings' => esc_html__( 'Delete All', 'pdf-forms-for-wpforms' ),
 				'new-field' => esc_html__( 'New Field:', 'pdf-forms-for-wpforms' ),
 				'image-embedding' => esc_html__( 'Image Embedding Tool', 'pdf-forms-for-wpforms' ),
-				'image-embedding-help'=> esc_html__( 'This tool allows embedding of images into PDF files. Images are taken from field attachments or field values that are URLs. You can select a PDF file page and draw a bounding box for image insertion. Alternatively, you can insert your image in the center of every page.', 'pdf-forms-for-wpforms' ),
+				'image-embedding-help'=> esc_html__( 'This tool allows embedding of images into PDF files. Images are taken from file upload fields or URL field values. You can select a PDF file page and draw a bounding box for image insertion. Alternatively, you can insert your image in the center of every page.', 'pdf-forms-for-wpforms' ),
 				'add-wpf-field-embed' => esc_html__( 'Embed Image', 'pdf-forms-for-wpforms' ),
 				'delete-wpf-field-embed' => esc_html__( 'Delete', 'pdf-forms-for-wpforms' ),
 				'pdf-file' => esc_html__( 'PDF file', 'pdf-forms-for-wpforms' ),
