@@ -201,8 +201,13 @@ jQuery(document).ready(function($) {
 		)
 		{
 			var optionInfo = select2Data[id !== null ? id : 0];
-			if(typeof optionInfo == 'undefined')
-				optionInfo = Array.isArray(select2Data) ? select2Data[0] : Object.values(select2Data)[0];
+			if(typeof optionInfo == 'undefined') // if option is not found
+			{
+				if(options.tags === true) // if select field allows user-defined entries
+					optionInfo = { id: id, text: id }; // create a fake option
+				else
+					optionInfo = Array.isArray(select2Data) ? select2Data[0] : Object.values(select2Data)[0]; // select the first option
+			}
 			var option = new Option(optionInfo.text, optionInfo.id, true, true);
 			jQuery(this).append(option).val(optionInfo.id);
 			
@@ -2146,13 +2151,17 @@ jQuery(document).ready(function($) {
 		
 		var choices = [];
 		jQuery.each(wpfField.choices, function(i, choice) {
-			if(choice.hasOwnProperty('label'))
+			if(choice.hasOwnProperty('value') && choice.value)
+				choices.push(String(choice.value));
+			else if(choice.hasOwnProperty('label') && choice.label)
 				choices.push(String(choice.label));
 		});
 		
 		var options = [];
 		jQuery.each(pdfField.options, function(i, option) {
-			if(option.hasOwnProperty('value'))
+			if(typeof option === 'string')
+				options.push(option);
+			else if(option.hasOwnProperty('value'))
 				options.push(String(option.value));
 		});
 		
@@ -2406,8 +2415,13 @@ jQuery(document).ready(function($) {
 			
 			select2SharedData.wpfFieldsChoices[id] = {};
 			jQuery.each(field.choices, function (i, choice) {
-				var text = String(choice.label);
-				select2SharedData.wpfFieldsChoices[id][text] = { id: text, text: text, lowerText: text.toLowerCase() };
+				var text = null;
+				if(choice.hasOwnProperty('value') && choice.value)
+					text = String(choice.value);
+				else if(choice.hasOwnProperty('label') && choice.label)
+					text = String(choice.label);
+				if(text)
+					select2SharedData.wpfFieldsChoices[id][text] = { id: text, text: text, lowerText: text.toLowerCase() };
 			});
 			select2SharedData.wpfFieldsChoices[id][''] = { id: '', text: pdf_forms_for_wpforms.__Null_Value_Mapping };
 		});

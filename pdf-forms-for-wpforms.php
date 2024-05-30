@@ -3,7 +3,7 @@
  * Plugin Name: PDF Forms Filler for WPForms
  * Plugin URI: https://pdfformsfiller.org/
  * Description: Build WPForms from PDF forms. Get PDFs filled automatically and attached to email messages and/or website responses on form submissions.
- * Version: 1.1.7
+ * Version: 1.1.8
  * Requires at least: 5.4
  * Requires PHP: 5.5
  * Author: Maximum.Software
@@ -24,7 +24,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 {
 	class Pdf_Forms_For_WPForms
 	{
-		const VERSION = '1.1.7';
+		const VERSION = '1.1.8';
 		const MIN_WPFORMS_VERSION = '1.6.9';
 		const MAX_WPFORMS_VERSION = '1.8.99';
 		private static $BLACKLISTED_WPFORMS_VERSIONS = array();
@@ -1088,8 +1088,17 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 						foreach($processed_value_mappings as $field => $wpf_mappings_list)
 							foreach($wpf_mappings_list as $wpf_value => $list)
 							{
+								$wpf_value_canonicalized =
+									Pdf_Forms_For_WPForms_Wrapper::mb_strtolower(
+										Pdf_Forms_For_WPForms_Wrapper::mb_trim( $wpf_value )
+									);
 								foreach( $value_mapping_data[$field] as $key => $value )
-									if( Pdf_Forms_For_WPForms_Wrapper::mb_strtolower( $value ) === Pdf_Forms_For_WPForms_Wrapper::mb_strtolower( $wpf_value ) )
+								{
+									$value_canonicalized =
+										Pdf_Forms_For_WPForms_Wrapper::mb_strtolower(
+											Pdf_Forms_For_WPForms_Wrapper::mb_trim( $value )
+										);
+									if( $value_canonicalized === $wpf_value_canonicalized )
 									{
 										if( ! isset( $remove_data[$field] ) )
 											$remove_data[$field] = array();
@@ -1100,6 +1109,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 										foreach( $list as $item )
 											$add_data[$field][] = $item['pdf_value'];
 									}
+								}
 							}
 						
 						// remove old values
@@ -1159,6 +1169,16 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 								else
 									$value = in_array( $value, $pdf_field_options ) ? $value : null;
 							}
+						}
+						
+						// if pdf field is a text box but value is an array then we need to concatenate values
+						if( $type == 'text' && is_array( $value ) )
+						{
+							$pdf_field_multiline = isset( $fields[$field]['flags'] ) && in_array( 'Multiline', $fields[$field]['flags'] );
+							if( $pdf_field_multiline )
+								$value = implode( "\n", $value );
+							else
+								$value = implode( __( ", ", 'pdf-forms-for-wpforms' ), $value );
 						}
 						
 						// if pdf field is not a multiselect field but value is an array then use the first element only
