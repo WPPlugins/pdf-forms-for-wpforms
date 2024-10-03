@@ -196,8 +196,9 @@ jQuery(document).ready(function($) {
 		if(options.hasOwnProperty('sharedDataElementId'))
 			select2Data = select2Data[options.sharedDataElementId];
 		if(typeof select2Data === 'object' && (
-			   (Array.isArray(select2Data) && select2Data.length > 0))
-			|| (!Array.isArray(select2Data) && Object.keys(select2Data).length > 0)
+				   (Array.isArray(select2Data) && select2Data.length > 0)
+				|| (!Array.isArray(select2Data) && Object.keys(select2Data).length > 0)
+			)
 		)
 		{
 			var optionInfo = select2Data[id !== null ? id : 0];
@@ -2406,13 +2407,14 @@ jQuery(document).ready(function($) {
 			jQuery(".pdf-forms-for-wpforms-admin .pdf-mapping-row[data-mapping_id='" + data.mapping_id  + "'] .wpf-field-name").text(field_caption);
 		});
 		
-		// update value mapping drop-downs 
+		// update value mapping drop-downs
 		select2SharedData.wpfFieldsChoices = {};
-		jQuery.each(fields, function (id, field) {
+		jQuery.each(fields, function (index, field) {
 			
 			if(!field.hasOwnProperty('choices'))
 				return;
 			
+			var id = field.id;
 			select2SharedData.wpfFieldsChoices[id] = {};
 			jQuery.each(field.choices, function (i, choice) {
 				var text = null;
