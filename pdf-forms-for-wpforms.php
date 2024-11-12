@@ -3,7 +3,7 @@
  * Plugin Name: PDF Forms Filler for WPForms
  * Plugin URI: https://pdfformsfiller.org/
  * Description: Build WPForms from PDF forms. Get PDFs filled automatically and attached to email messages and/or website responses on form submissions.
- * Version: 1.1.9
+ * Version: 1.1.10
  * Requires at least: 5.4
  * Requires PHP: 5.5
  * Author: Maximum.Software
@@ -24,7 +24,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 {
 	class Pdf_Forms_For_WPForms
 	{
-		const VERSION = '1.1.9';
+		const VERSION = '1.1.10';
 		const MIN_WPFORMS_VERSION = '1.6.9';
 		const MAX_WPFORMS_VERSION = '1.9.99';
 		private static $BLACKLISTED_WPFORMS_VERSIONS = array();
@@ -64,7 +64,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 		 */
 		public function plugin_init()
 		{
-			load_plugin_textdomain( 'pdf-forms-for-wpforms', false, dirname( plugin_basename( __FILE__ ) ) . '/languages/' );
+			add_action( 'init', array( $this, 'load_textdomain' ) );
 			
 			add_action( 'admin_enqueue_scripts', array( $this, 'admin_enqueue_scripts' ) );
 			
@@ -94,6 +94,14 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				if( $service != $this->pdf_ninja_service )
 					$this->pdf_ninja_service->plugin_init();
 			}
+		}
+		
+		/*
+		 * Loads plugin textdomain
+		 */
+		public function load_textdomain()
+		{
+			load_plugin_textdomain( 'pdf-forms-for-wpforms', false, dirname( plugin_basename( __FILE__ ) ) . '/languages/' );
 		}
 		
 		/*
@@ -203,7 +211,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 		{
 			if( ! class_exists('WPForms') || ! defined( 'WPFORMS_VERSION' ) )
 			{
-				if( current_user_can( 'install_plugins' ) && current_user_can( 'activate_plugins' ) )
+				if( current_user_can( 'activate_plugins' ) )
 					echo Pdf_Forms_For_WPForms::render_error_notice( 'wpf-not-installed', array(
 						'label'   => esc_html__( "PDF Forms Filler for WPForms Error", 'pdf-forms-for-wpforms' ),
 						'message' => esc_html__( "The required plugin 'WPForms' version is not installed!", 'pdf-forms-for-wpforms' ),
@@ -212,7 +220,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			}
 			
 			if( ! $this->is_wpf_version_supported( WPFORMS_VERSION ) )
-				if( current_user_can( 'update_plugins' ) )
+				if( current_user_can( 'activate_plugins' ) )
 					echo Pdf_Forms_For_WPForms::render_warning_notice( 'unsupported-wpf-version-'.WPFORMS_VERSION, array(
 						'label'   => esc_html__( "PDF Forms Filler for WPForms Warning", 'pdf-forms-for-wpforms' ),
 						'message' =>
