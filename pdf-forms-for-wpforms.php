@@ -3,7 +3,7 @@
  * Plugin Name: PDF Forms Filler for WPForms
  * Plugin URI: https://pdfformsfiller.org/
  * Description: Build WPForms from PDF forms. Get PDFs filled automatically and attached to email messages and/or website responses on form submissions.
- * Version: 1.1.10
+ * Version: 1.1.11
  * Requires at least: 5.4
  * Requires PHP: 5.5
  * Author: Maximum.Software
@@ -24,7 +24,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 {
 	class Pdf_Forms_For_WPForms
 	{
-		const VERSION = '1.1.10';
+		const VERSION = '1.1.11';
 		const MIN_WPFORMS_VERSION = '1.6.9';
 		const MAX_WPFORMS_VERSION = '1.9.99';
 		private static $BLACKLISTED_WPFORMS_VERSIONS = array();
@@ -147,7 +147,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 		public function cron_schedules( $schedules )
 		{
 			$interval = $this->get_downloads()->get_timeout();
-			$display = self::replace_tags( __("Every {interval} seconds"), array( 'interval' => $interval ) );
+			$display = self::replace_tags( __( "Every {interval} seconds", 'pdf-forms-for-wpforms' ), array( 'interval' => $interval ) );
 			$schedules['pdf_forms_for_wpforms_cron_frequency'] = array(
 				'interval' => $interval,
 				'display' => $display
@@ -982,7 +982,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 						throw new Exception(
 							self::replace_tags(
 								__( "File type {mime-type} of {file} is unsupported for {purpose}", 'pdf-forms-for-wpforms' ),
-								array( 'mime-type' => $mimetype, 'file' => $filename, 'purpose' => __( "image embedding", 'pdf-forms-for-wpforms') )
+								array( 'mime-type' => $mimetype, 'file' => $filename, 'purpose' => __( "image embedding", 'pdf-forms-for-wpforms' ) )
 							)
 						);
 					
@@ -1477,7 +1477,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			$attributes['classes'] = trim( $attributes['classes'] . " notice-$type" );
 			
 			if( !isset( $attributes['label'] ) )
-				$attributes['label'] = __( "PDF Forms Filler for WPForms" );
+				$attributes['label'] = __( "PDF Forms Filler for WPForms", 'pdf-forms-for-wpforms' );
 			
 			if( $notice_id )
 			{
@@ -1624,7 +1624,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				'pdf-field' => esc_html__( 'PDF field', 'pdf-forms-for-wpforms' ),
 				'wpf-field' => esc_html__( 'WPForms field / smart tags', 'pdf-forms-for-wpforms' ),
 				'add-mapping' => esc_html__( 'Add Mapping', 'pdf-forms-for-wpforms' ),
-				'delete-all-mappings' => esc_html__( 'Delete All', 'pdf-forms-for-wpforms' ),
+				'delete-all' => esc_html__( 'Delete All', 'pdf-forms-for-wpforms' ),
 				'new-field' => esc_html__( 'New Field:', 'pdf-forms-for-wpforms' ),
 				'image-embedding' => esc_html__( 'Image Embedding Tool', 'pdf-forms-for-wpforms' ),
 				'image-embedding-help'=> esc_html__( 'This tool allows embedding of images into PDF files. Images are taken from file upload fields or URL field values. You can select a PDF file page and draw a bounding box for image insertion. Alternatively, you can insert your image in the center of every page.', 'pdf-forms-for-wpforms' ),
@@ -1689,6 +1689,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 						'__Confirm_Delete_Attachment' => __( 'Are you sure you want to delete this file?  This will delete field mappings and image embeds associated with this file.', 'pdf-forms-for-wpforms' ),
 						'__Confirm_Delete_Mapping' => __( 'Are you sure you want to delete this mapping?', 'pdf-forms-for-wpforms' ),
 						'__Confirm_Delete_All_Mappings' => __( 'Are you sure you want to delete all mappings?', 'pdf-forms-for-wpforms' ),
+						'__Confirm_Delete_All_Value_Mappings' => __( 'Are you sure you want to delete all value mappings?', 'pdf-forms-for-wpforms' ),
 						'__Confirm_Attach_Empty_Pdf' => __( 'Are you sure you want to attach a PDF file without any form fields?', 'pdf-forms-for-wpforms' ),
 						'__Confirm_Delete_Embed' => __( 'Are you sure you want to delete this embeded image?', 'pdf-forms-for-wpforms' ),
 						'__Show_Help' => __( 'Show Help', 'pdf-forms-for-wpforms' ),
@@ -1755,7 +1756,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 					throw new Exception(
 						self::replace_tags(
 							__( "File type {mime-type} of {file} is unsupported for {purpose}", 'pdf-forms-for-wpforms' ),
-							array( 'mime-type' => $mimetype, 'file' => wp_basename( $filepath ), 'purpose' => __("PDF form filling", 'pdf-forms-for-wpforms') )
+							array( 'mime-type' => $mimetype, 'file' => wp_basename( $filepath ), 'purpose' => __( "PDF form filling", 'pdf-forms-for-wpforms' ) )
 						)
 					);
 				
@@ -1863,7 +1864,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			
 			$service = $this->get_service();
 			if( !$service )
-				throw new Exception( __( "No service", 'pdf-forms-for-wpfoms' ) );
+				throw new Exception( __( "No service", 'pdf-forms-for-wpforms' ) );
 			
 			$info = $service->api_get_info( $attachment_id );
 			
