@@ -1,6 +1,6 @@
 === PDF Forms Filler for WPForms ===
-Version: 1.3.0
-Stable tag: 1.3.0
+Version: 1.3.1
+Stable tag: 1.3.1
 Tested up to: 6.8
 Tags: pdf, form, wpforms, email, download
 Plugin URI: https://pdfformsfiller.org/
@@ -29,6 +29,10 @@ An external web API (https://pdf.ninja) is used for filling PDF forms (free usag
 
 Please see [Pdf.Ninja Terms of Use](https://pdf.ninja/#terms) and [Pdf.Ninja Privacy Policy](https://pdf.ninja/#privacy).
 
+Please see the [tutorial video](https://youtu.be/3V2k7ITVNlo) for detailed information.
+
+[youtube http://www.youtube.com/watch?v=3V2k7ITVNlo]
+
 Requirements:
  * PHP 5.5 or newer
  * WordPress 5.4 or newer
@@ -50,6 +54,12 @@ Special thanks to the following sponsors of this plugin:
 4. Start using the 'PDF Forms' section in the WPForms editor under settings.
 
 == Changelog ==
+
+= 1.3.1 =
+
+* Release date: May 21, 2025
+
+* Fixed the issue of {entry_id} smart tag not working correctly
 
 = 1.3.0 =
 

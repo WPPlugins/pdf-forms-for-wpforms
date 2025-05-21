@@ -3,7 +3,7 @@
  * Plugin Name: PDF Forms Filler for WPForms
  * Plugin URI: https://pdfformsfiller.org/
  * Description: Build WPForms from PDF forms. Get PDFs filled automatically and attached to email messages and/or website responses on form submissions.
- * Version: 1.3.0
+ * Version: 1.3.1
  * Requires at least: 5.4
  * Requires PHP: 5.5
  * Author: Maximum.Software
@@ -24,8 +24,8 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 {
 	class Pdf_Forms_For_WPForms
 	{
-		const VERSION = '1.3.0';
-		const MIN_WPFORMS_VERSION = '1.6.9';
+		const VERSION = '1.3.1';
+		const MIN_WPFORMS_VERSION = '1.7.7';
 		const MAX_WPFORMS_VERSION = '1.9.99';
 		private static $BLACKLISTED_WPFORMS_VERSIONS = array();
 		
@@ -81,8 +81,10 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			add_filter( 'wpforms_save_form_args', array( $this, 'wpforms_save_form_args' ), 10, 3 );
 			
 			add_filter( 'wpforms_smarttags_process_value', array( $this, 'plaintext_smart_tag_value_workaround_filter' ), PHP_INT_MAX, 6 );
-			// fill_pdfs: we can't use wpforms_process_complete (because notifications have already been sent) and wpforms_process because uploaded files haven't been processed yet
-			add_filter( 'wpforms_process_after_filter', array( $this, 'fill_pdfs' ), 999999, 3 );
+			// fill_pdfs: we can't use wpforms_process_complete (because notifications have already been sent)
+			// and wpforms_process because uploaded files haven't been processed yet
+			// we need entry_id as well, which is only provided to wpforms_process_entry_saved
+			add_action( 'wpforms_process_entry_saved', array( $this, 'fill_pdfs' ), 99, 4 );
 			add_action( 'wpforms_process_complete', array( $this, 'remove_tmp_dir' ), 99, 0 );
 			add_filter( 'wpforms_emails_send_email_data', array( $this, 'attach_files' ), 10, 2 );
 			add_action( 'wpforms_frontend_confirmation_message', array( $this, 'change_confirmation_message'), 10, 4 );
@@ -876,12 +878,10 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 		/**
 		 * We need to fill the pdf's document fields and then create attachment file and attach them
 		 */
-		public function fill_pdfs( $wpforms_fields, $entry, $form_data )
+		public function fill_pdfs( $wpforms_fields, $entry, $form_data, $entry_id )
 		{
 			try
 			{
-				$entry_id = $entry["id"];
-				
 				$attachments = array();
 				$mappings = array();
 				$embeds = array();
@@ -1428,8 +1428,6 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				$this->remove_tmp_dir();
 				$this->wpforms_mail_attachments = array();
 			}
-			
-			return $wpforms_fields;
 		}
 		
 		/**
@@ -1671,9 +1669,10 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				'add-smart-tags' => esc_html__( 'Add smart-tags:', 'pdf-forms-for-wpforms' ),
 				'show-smart-tags' => esc_html__( 'Show Smart Tags', 'pdf-forms-for-wpforms' ),
 				'help-message' => self::replace_tags(
-					esc_html__( "Have a question/comment/problem?  Feel free to use {a-href-forum}the support forum{/a}.", 'pdf-forms-for-wpforms' ),
+					esc_html__( "Have a question/comment/problem?  Feel free to use {a-href-forum}the support forum{/a} and view {a-href-tutorial}the tutorial video{/a}.", 'pdf-forms-for-wpforms' ),
 					array(
 						'a-href-forum' => '<a href="https://wordpress.org/support/plugin/pdf-forms-for-wpforms/" target="_blank">',
+						'a-href-tutorial' => '<a href="https://youtu.be/3V2k7ITVNlo" target="_blank">',
 						'/a' => '</a>',
 					)
 				),
