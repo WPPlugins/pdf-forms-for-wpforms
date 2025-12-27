@@ -3,7 +3,7 @@
  * Plugin Name: PDF Forms Filler for WPForms
  * Plugin URI: https://pdfformsfiller.org/
  * Description: Build WPForms from PDF forms. Get PDFs filled automatically and attached to email messages and/or website responses on form submissions.
- * Version: 1.3.1
+ * Version: 1.3.2
  * Requires at least: 5.4
  * Requires PHP: 5.5
  * Author: Maximum.Software
@@ -24,7 +24,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 {
 	class Pdf_Forms_For_WPForms
 	{
-		const VERSION = '1.3.1';
+		const VERSION = '1.3.2';
 		const MIN_WPFORMS_VERSION = '1.7.7';
 		const MAX_WPFORMS_VERSION = '1.9.99';
 		private static $BLACKLISTED_WPFORMS_VERSIONS = array();
@@ -206,6 +206,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 		 */
 		public function action_links( $links )
 		{
+			$links[] = '<a target="_blank" href="https://pdfformsfiller.org/docs/wpforms/">'.esc_html__( "Docs", 'pdf-forms-for-wpforms' ).'</a>';
 			$links[] = '<a target="_blank" href="https://wordpress.org/support/plugin/pdf-forms-for-wpforms/">'.esc_html__( "Support", 'pdf-forms-for-wpforms' ).'</a>';
 			return $links;
 		}
@@ -623,7 +624,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			{
 				// TODO: improve error handling via wpforms
 				wp_send_json_error(
-					esc_html(
+					esc_textarea(
 						self::replace_tags(
 							__( "Error saving PDF form data: {error-message} at {error-file}:{error-line}", 'pdf-forms-for-wpforms' ),
 							array( 'error-message' => $e->getMessage(), 'error-file' => wp_basename( $e->getFile() ), 'error-line' => $e->getLine() )
@@ -1469,7 +1470,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 									array(
 										'icon' => '<span class="dashicons dashicons-download"></span>',
 										'a-href-url' => '<a href="' . esc_attr( $file['url'] ) . '" download>',
-										'filename' => esc_html( $file['filename'] ),
+										'filename' => esc_textarea( $file['filename'] ),
 										'/a' => '</a>',
 										'i' => '<span class="file-size">',
 										'size' => esc_html( size_format( filesize( $file['filepath'] ) ) ),
@@ -1502,10 +1503,10 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 		{
 			if( ! isset( $attributes['classes'] ) )
 				$attributes['classes'] = "";
-			$attributes['classes'] = trim( $attributes['classes'] . " notice-$type" );
+			$attributes['classes'] = trim( $attributes['classes'] . " notice-" . esc_attr($type) );
 			
 			if( !isset( $attributes['label'] ) )
-				$attributes['label'] = __( "PDF Forms Filler for WPForms", 'pdf-forms-for-wpforms' );
+				$attributes['label'] = esc_html__( "PDF Forms Filler for WPForms", 'pdf-forms-for-wpforms' );
 			
 			if( $notice_id )
 			{
@@ -1605,7 +1606,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				$messages .=
 					Pdf_Forms_For_WPForms::render_error_notice( null, array(
 						'label' => esc_html__( "Error", 'pdf-forms-for-wpforms' ),
-						'message' => esc_html__( $e->getMessage(), 'pdf-forms-for-wpforms' ),
+						'message' => esc_textarea( $e->getMessage() ),
 					) );
 			}
 			
@@ -1629,7 +1630,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 					),
 					false
 				),
-				'preload-data' => esc_html( self::json_encode( $preload_data ) ),
+				'preload-data' => esc_textarea( self::json_encode( $preload_data ) ),
 				'messages' => $messages,
 				'instructions' => esc_html__( "You can use this section to attach a PDF file to your form, insert new form fields into your form, and link them to fields in the PDF file. You can also embed images (from URLs or attached files) into the PDF file. Changes here are applied when the form is saved.", 'pdf-forms-for-wpforms' ),
 				'attach-pdf' => esc_html__( "Attach a PDF File", 'pdf-forms-for-wpforms' ),
@@ -1700,7 +1701,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				if( wpforms_is_admin_page( 'builder' ) )
 				{
 					wp_register_style( 'select2', plugin_dir_url( __FILE__ ) . 'css/select2.min.css', array(), '4.0.13' );
-					wp_register_script( 'select2', plugin_dir_url(  __FILE__ ) . 'js/select2/select2.min.js', array( 'jquery' ), '4.0.13' );
+					wp_register_script( 'select2', plugin_dir_url( __FILE__ ) . 'js/select2/select2.min.js', array( 'jquery' ), '4.0.13' );
 					
 					// TODO: improve registering/enqueuing of jcrop
 					if( ! wp_style_is( 'jcrop', 'registered' ) )
@@ -1710,7 +1711,6 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 					wp_register_style( 'pdf_forms_for_wpforms_admin_style', plugin_dir_url( __FILE__ ) . 'css/admin.css', array( 'jcrop', 'select2' ), self::VERSION );
 					
 					wp_localize_script( 'pdf_forms_for_wpforms_admin_script', 'pdf_forms_for_wpforms', array(
-						'ajax_url' => admin_url( 'admin-ajax.php' ),
 						'ajax_nonce' => wp_create_nonce( 'pdf-forms-for-wpforms-ajax-nonce' ),
 						'__No_Form_ID' => __( "Failed to determine form ID", 'pdf-forms-for-wpforms' ),
 						'__No_Preload_Data' => __( 'Failed to load PDF form data', 'pdf-forms-for-wpforms' ),
