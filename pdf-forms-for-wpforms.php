@@ -3,9 +3,9 @@
  * Plugin Name: PDF Forms Filler for WPForms
  * Plugin URI: https://pdfformsfiller.org/
  * Description: Build WPForms from PDF forms. Get PDFs filled automatically and attached to email messages and/or website responses on form submissions.
- * Version: 1.3.3
+ * Version: 1.3.4
  * Requires at least: 5.4
- * Requires PHP: 5.5
+ * Requires PHP: 5.6
  * Author: Maximum.Software
  * Author URI: https://maximum.software/
  * Text Domain: pdf-forms-for-wpforms
@@ -24,9 +24,9 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 {
 	class Pdf_Forms_For_WPForms
 	{
-		const VERSION = '1.3.3';
+		const VERSION = '1.3.4';
 		const MIN_WPFORMS_VERSION = '1.7.7';
-		const MAX_WPFORMS_VERSION = '1.10.99';
+		const MAX_WPFORMS_VERSION = '2.0.99';
 		private static $BLACKLISTED_WPFORMS_VERSIONS = array();
 		
 		private static $instance = null;
@@ -425,7 +425,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				$post_content = json_decode( stripslashes( $post['post_content'] ), true );
 				if( ! is_array( $post_content ) )
 					throw new Exception(
-							__( "Missing post content", 'pdf-forms-for-wpforms' ),
+							__( "Missing post content", 'pdf-forms-for-wpforms' )
 						);
 				
 				// check form settings
@@ -1439,12 +1439,15 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 			$notification_id = $wpforms->notification_id;
 			
 			foreach( $this->wpforms_mail_attachments as $file )
+			{
 				foreach( $file['options']['notifications'] as $id )
-					if( $notification_id == $id )
-					{
+				{
+					if( $notification_id == $id ) {
 						$emailData['attachments'][] = $file['file'];
 						break;
 					}
+				}
+			}
 			
 			return $emailData;
 		}
@@ -1461,9 +1464,10 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 					return $confirmation_message;
 				
 				foreach( $this->downloads->get_files() as $file )
+				{
 					foreach( $file['metadata']['confirmations'] as $id )
-						if( $id == $confirmation_id )
-						{
+					{
+						if( $id == $confirmation_id ) {
 							$confirmation_message .= "<div>".
 								self::replace_tags(
 									esc_html__( "{icon} {a-href-url}{filename}{/a} {i}({size}){/i}", 'pdf-forms-for-wpforms' ),
@@ -1480,6 +1484,8 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 								. "</div>";
 							break;
 						}
+					}
+				}
 				
 				// make sure to enable cron if it is down so that old download files get cleaned up
 				$this->enable_cron();
@@ -1732,6 +1738,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 						'__Default_Notification' => __( 'Default Notification', 'pdf-forms-for-wpforms' ),
 						'__Default_Confirmation' => __( 'Default Confirmation', 'pdf-forms-for-wpforms' ),
 						'__Null_Value_Mapping' => __( '--- EMPTY ---', 'pdf-forms-for-wpforms' ),
+						'__Field_Number' => __( 'Field #', 'pdf-forms-for-wpforms' ),
 					) );
 					
 					wp_enqueue_media();

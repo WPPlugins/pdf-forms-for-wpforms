@@ -530,7 +530,7 @@ jQuery(document).ready(function($) {
 		var fields = wpf.getFields();
 		jQuery.each(fields, function(key, field) {
 			var id = String(field.id);
-			var name = "Field #" + id;
+			var name = pdf_forms_for_wpforms.__Field_Number + id;
 			if(field.hasOwnProperty('label') && field.label != "")
 				name = String(field.label);
 			var fieldData = {
@@ -576,7 +576,7 @@ jQuery(document).ready(function($) {
 		try
 		{
 			var field = deepCopy(wpf.getField(id));
-			var name = "Field #" + id;
+			var name = pdf_forms_for_wpforms.__Field_Number + id;
 			if(field.hasOwnProperty('label') && field.label != "")
 				name = field.label;
 			field['name'] = name;
@@ -720,6 +720,113 @@ jQuery(document).ready(function($) {
 		delete attachmentData[attachment_id];
 	}
 	
+	var hasSmartTagWidgetsCache;
+	var hasSmartTagWidgets = function()
+	{
+		if(hasSmartTagWidgetsCache === undefined)
+		{
+			// check for WPForms >= 1.10 smart tag widget API (cached; can't change during page lifetime)
+			var smartTags = window.WPForms && window.WPForms.Admin && window.WPForms.Admin.Builder && window.WPForms.Admin.Builder.SmartTags;
+			hasSmartTagWidgetsCache = !!(smartTags && typeof smartTags.initWidgets === 'function');
+		}
+		return hasSmartTagWidgetsCache;
+	};
+	
+	// WPFORMS GECKO CARET PLACEMENT BUG WORKAROUND
+	// Gecko-only: Blink/WebKit place the caret after the pill correctly.
+	// Give an input widget a clickable caret-landing spot after a trailing tag pill.
+	// renderWidgetContent leaves an empty trailing text node after a trailing tag;
+	// a zero-width node can't be hit-tested, so the caret lands inside the tag and
+	// typed/inserted text goes into it. Fill that node with a ZWSP (stripped on save).
+	var fixSmartTagWidgetCaret = function(widget)
+	{
+		// sweep stale ZWSPs
+		var anchor = window.getSelection().anchorNode;
+		for(var node = widget.firstChild; node; node = node.nextSibling)
+			if(node.nodeType === 3 && node !== anchor)
+				node.nodeValue = node.nodeValue.split('\u200B').join('');
+		var last = widget.lastChild;
+		if(!last)
+			return;
+		// trailing empty text node right after a tag: fill it with a ZWSP
+		if(last.nodeType === 3 && last.nodeValue === ''
+		&& last.previousSibling && last.previousSibling.nodeType === 1
+		&& last.previousSibling.classList.contains('tag'))
+			last.nodeValue = '\u200B';
+		// trailing tag with no text node after it: append a ZWSP node
+		else if(last.nodeType === 1 && last.classList.contains('tag'))
+			widget.appendChild(document.createTextNode('\u200B'));
+	};
+	// END WPFORMS GECKO CARET PLACEMENT BUG WORKAROUND
+	
+	var initSmartTagWidgets = function(container)
+	{
+		// init WPForms >= 1.10 smart tag widgets or show legacy toggle buttons for < 1.10
+		if(hasSmartTagWidgets())
+		{
+			// templates don't carry wpforms-smart-tags-enabled so that WPForms' global
+			// initWidgets on builder ready never widget-ifies the hidden template rows;
+			container.find('input.smart-tags, textarea.smart-tags').addClass('wpforms-smart-tags-enabled');
+			
+			WPForms.Admin.Builder.SmartTags.initWidgets(container);
+			
+			// WPFORMS GECKO CARET PLACEMENT BUG WORKAROUND
+			// input widgets (not textareas) can end with a bare tag when a value is
+			// loaded without a trailing space; fix the caret landing and keep it fixed
+			container.find('.wpforms-smart-tags-widget-input').each(function()
+			{
+				fixSmartTagWidgetCaret(this);
+				jQuery(this).on('input', function() { fixSmartTagWidgetCaret(this); });
+			});
+			// END GECKO CARET PLACEMENT WPFORMS BUG WORKAROUND
+		}
+		else
+			container.find('.toggle-smart-tag-display').show();
+	};
+	
+	// returns the scrollable panel element that contains our settings section
+	var getScroller = function()
+	{
+		return jQuery('.pdf-forms-for-wpforms-admin').closest('.wpforms-panel-content-wrap');
+	};
+	
+	// disables scroll anchoring on the panel scroller
+	var disableScrollAnchoring = function()
+	{
+		getScroller().css('overflow-anchor', 'none');
+	};
+	
+	// schedules re-enablement of scroll anchoring
+	var reenableScrollAnchoring = function()
+	{
+		runWhenDone(function() { getScroller().css('overflow-anchor', ''); });
+	};
+	
+	// captures row's viewport position so that it can be restored afterwards
+	var getRowInViewPosition = function(rowSelector)
+	{
+		var row = jQuery(rowSelector)[0];
+		return {
+			viewportTop: row ? row.getBoundingClientRect().top : 0,
+			rowSelector: rowSelector
+		};
+	};
+	
+	// schedules restoration of row's viewport position captured previously
+	var restoreRowInViewPosition = function(position)
+	{
+		runWhenDone(function()
+		{
+			var row = jQuery(position.rowSelector)[0];
+			if(!row)
+				return;
+			var scroller = getScroller();
+			scroller.css('scroll-behavior', 'auto'); // disable scroller's smooth scroll behavior
+			scroller.scrollTop(scroller.scrollTop() + row.getBoundingClientRect().top - position.viewportTop);
+			scroller.css('scroll-behavior', ''); // restore scroll behavior
+		});
+	};
+	
 	var addAttachment = function(data)
 	{
 		var attachment_id = data.attachment_id;
@@ -747,6 +854,16 @@ jQuery(document).ready(function($) {
 		
 		if(typeof options != 'undefined' && options !== null)
 		{
+			// set unique ids
+			tag.find('.pdf-option-save-directory label').attr('for', 'pdf-option-save-directory-smart-tags-'+attachment_id);
+			tag.find('.pdf-option-save-directory input.smart-tags').attr('id', 'pdf-option-save-directory-smart-tags-'+attachment_id);
+			tag.find('.pdf-option-filename label').attr('for', 'pdf-option-filename-smart-tags-'+attachment_id);
+			tag.find('.pdf-option-filename input.smart-tags').attr('id', 'pdf-option-filename-smart-tags-'+attachment_id);
+			tag.find('.pdf-option-confirmations label').attr('for', 'pdf-forms-for-wpforms-confirmations-list-'+attachment_id);
+			tag.find('.pdf-option-confirmations select').attr('id', 'pdf-forms-for-wpforms-confirmations-list-'+attachment_id);
+			tag.find('.pdf-option-notifications label').attr('for', 'pdf-forms-for-wpforms-notifications-list-'+attachment_id);
+			tag.find('.pdf-option-notifications select').attr('id', 'pdf-forms-for-wpforms-notifications-list-'+attachment_id);
+			
 			tag.find('.pdf-options input[type=checkbox]').each(function() {
 				var option = jQuery(this).data('option');
 				jQuery(this)[0].checked = (options[option] !== false);
@@ -757,12 +874,6 @@ jQuery(document).ready(function($) {
 			});
 			tag.find('.pdf-options select.notifications-list').initializeMultipleSelect2Field('notifications', options['notifications']);
 			tag.find('.pdf-options select.confirmations-list').initializeMultipleSelect2Field('confirmations', options['confirmations']);
-			
-			// set unique ids
-			tag.find('.pdf-option-save-directory label').attr('for', 'pdf-option-save-directory-smart-tags-'+attachment_id);
-			tag.find('.pdf-option-save-directory input.smart-tags').attr('id', 'pdf-option-save-directory-smart-tags-'+attachment_id);
-			tag.find('.pdf-option-filename label').attr('for', 'pdf-option-filename-smart-tags-'+attachment_id);
-			tag.find('.pdf-option-filename input.smart-tags').attr('id', 'pdf-option-filename-smart-tags-'+attachment_id);
 		}
 		
 		tag.find('.pdf-options input[type=checkbox]').change(function() {
@@ -809,6 +920,7 @@ jQuery(document).ready(function($) {
 		});
 		
 		jQuery('.pdf-forms-for-wpforms-admin .pdf-attachments tr.pdf-buttons').before(tag);
+		initSmartTagWidgets(tag);
 		// TODO: remove item when attachment is deleted
 		// better TODO: use shared list (attachmentData)
 		select2SharedData.pdfSelect2Files.push({
@@ -937,12 +1049,19 @@ jQuery(document).ready(function($) {
 			return [];
 	};
 	
-	var runWhenDoneTimers = {};
-	var runWhenDone = function(func)
+	var runWhenDoneTimers = [];
+	var runWhenDone = function(func, args)
 	{
-		if(runWhenDoneTimers[func])
-			return;
-		runWhenDoneTimers[func] = setTimeout(function(func){ delete runWhenDoneTimers[func]; func(); }, 0, func);
+		for(var i=0; i<runWhenDoneTimers.length; i++)
+			if(runWhenDoneTimers[i].func === func && runWhenDoneTimers[i].args === args)
+				return;
+		var timer = {func: func, args: args};
+		timer.id = setTimeout(function(timer)
+		{
+			runWhenDoneTimers.splice(runWhenDoneTimers.indexOf(timer), 1);
+			timer.func(timer.args);
+		}, 0, timer);
+		runWhenDoneTimers.push(timer);
 	}
 	
 	var setMappings = function(mappings)
@@ -1209,9 +1328,10 @@ jQuery(document).ready(function($) {
 			
 			// set unique id
 			tag.find('label').attr('for', 'mapping-smart-tags-'+data.mapping_id);
-			tag.find('textarea.smart-tags').attr('id', 'mapping-smart-tags-'+data.mapping_id);
-			
-			tag.find('textarea.smart-tags').val(data.smart_tags).data('mapping_id', data.mapping_id);
+			tag.find('textarea.smart-tags')
+				.attr('id', 'mapping-smart-tags-'+data.mapping_id)
+				.val(data.smart_tags)
+				.data('mapping_id', data.mapping_id);
 			tag.find('.pdf-field-name').text(pdf_field_caption);
 		}
 		
@@ -1249,11 +1369,14 @@ jQuery(document).ready(function($) {
 		});
 		
 		tag.insertBefore(jQuery('.pdf-forms-for-wpforms-admin .pdf-fields-mapper .delete-all-row'));
+		runWhenDone(initSmartTagWidgets, tag);
 		jQuery('.pdf-forms-for-wpforms-admin .delete-all-row').show();
 	};
 	
 	var refreshMappings = function()
 	{
+		disableScrollAnchoring();
+		
 		jQuery('.pdf-forms-for-wpforms-admin .pdf-mapping-row').remove();
 		jQuery('.pdf-forms-for-wpforms-admin .pdf-valuemapping-row').remove();
 		
@@ -1269,6 +1392,8 @@ jQuery(document).ready(function($) {
 			jQuery('.pdf-forms-for-wpforms-admin .delete-all-row').hide();
 		else
 			jQuery('.pdf-forms-for-wpforms-admin .delete-all-row').show();
+		
+		reenableScrollAnchoring();
 	};
 	
 	var updateFieldHint = function()
@@ -1418,6 +1543,8 @@ jQuery(document).ready(function($) {
 	
 	var refreshEmbeds = function()
 	{
+		disableScrollAnchoring();
+		
 		jQuery('.pdf-forms-for-wpforms-admin .image-embeds-row').remove();
 		
 		var embeds = getEmbeds();
@@ -1446,6 +1573,8 @@ jQuery(document).ready(function($) {
 				addEmbedEntry({wpf_field_data: wpf_field_data, attachment: attachment, embed: embed});
 			}
 		}
+		
+		reenableScrollAnchoring();
 	};
 	
 	var addEmbedEntry = function(data)
@@ -1457,12 +1586,12 @@ jQuery(document).ready(function($) {
 			var template = jQuery('.pdf-forms-for-wpforms-admin .image-embeds-row-smarttag-template');
 			var tag = template.clone().removeClass('image-embeds-row-smarttag-template').addClass('image-embeds-row');
 			
-			// set unique id
-			tag.find('label').attr('for', 'embed-smart-tags-'+data.embed.id);
-			tag.find('textarea.smart-tags').attr('id', 'embed-smart-tags-'+data.embed.id);
-			
-			tag.find('textarea.smart-tags').text(data.smart_tags);
-			tag.find('textarea.smart-tags').data('embed_id', data.embed.id);
+			// set unique id for smart-tags textarea
+			tag.find('.smart-tags label').attr('for', 'embed-smart-tags-'+data.embed.id);
+			tag.find('textarea.smart-tags')
+				.attr('id', 'embed-smart-tags-'+data.embed.id)
+				.val(data.smart_tags)
+				.data('embed_id', data.embed.id);
 		}
 		else
 		{
@@ -1471,6 +1600,16 @@ jQuery(document).ready(function($) {
 			tag.find('.convert-to-smarttags-button').data('embed_id', data.embed.id);
 			tag.find('span.wpf-field-name').text(data.wpf_field_data.text);
 		}
+		
+		// set unique ids for coordinate inputs and their labels
+		tag.find('.page-coordinates label[for="embed-left"]').attr('for', 'embed-left-'+data.embed.id);
+		tag.find('.page-coordinates input[name="left"]').attr('id', 'embed-left-'+data.embed.id);
+		tag.find('.page-coordinates label[for="embed-top"]').attr('for', 'embed-top-'+data.embed.id);
+		tag.find('.page-coordinates input[name="top"]').attr('id', 'embed-top-'+data.embed.id);
+		tag.find('.page-coordinates label[for="embed-width"]').attr('for', 'embed-width-'+data.embed.id);
+		tag.find('.page-coordinates input[name="width"]').attr('id', 'embed-width-'+data.embed.id);
+		tag.find('.page-coordinates label[for="embed-height"]').attr('for', 'embed-height-'+data.embed.id);
+		tag.find('.page-coordinates input[name="height"]').attr('id', 'embed-height-'+data.embed.id);
 		
 		tag.attr('data-embed_id', data.embed.id);
 		
@@ -1511,6 +1650,7 @@ jQuery(document).ready(function($) {
 			tag.find('.page-selector-row').addBack('.page-selector-row').hide();
 		
 		jQuery('.pdf-forms-for-wpforms-admin .image-embeds tbody').append(tag);
+		runWhenDone(initSmartTagWidgets, tag);
 	};
 	
 	var deleteEmbed = function(embed_id)
@@ -1546,6 +1686,20 @@ jQuery(document).ready(function($) {
 		if(!pageData || !pageData.width || !pageData.height)
 			return;
 		
+		// set the container and image dimensions
+		var width = 700;
+		var height = Math.round((pageData.height / pageData.width) * width);
+		var widthCss = width + 'px';
+		var heightCss = height + 'px';
+		
+		var container = tag.find('.jcrop-container');
+		var image = tag.find('.jcrop-page');
+		
+		container.css('width', widthCss);
+		container.css('height', heightCss);
+		image.attr('width', width).css('width', widthCss);
+		image.attr('height', height).css('height', heightCss);
+		
 		jQuery.ajax({
 			url: ajaxurl,
 			type: 'POST',
@@ -1565,22 +1719,6 @@ jQuery(document).ready(function($) {
 				
 				if(data.hasOwnProperty('snapshot'))
 				{
-					var width = 700;
-					var height = Math.round((pageData.height / pageData.width) * width);
-					
-					var container = tag.find('.jcrop-container');
-					var image = tag.find('.jcrop-page');
-					
-					var widthStr = width.toString();
-					var heightStr = height.toString();
-					var widthCss = widthStr + 'px';
-					var heightCss = heightStr + 'px';
-					
-					jQuery(image).attr('width', widthStr).css('width', widthCss);
-					jQuery(image).attr('height', heightStr).css('height', heightCss);
-					jQuery(container).css('width', widthCss);
-					jQuery(container).css('height', heightCss);
-					
 					var xPixelsPerPoint = width / pageData.width;
 					var yPixelsPerPoint = height / pageData.height;
 					
@@ -2175,6 +2313,9 @@ jQuery(document).ready(function($) {
 
 		var mapping_id = jQuery(this).data('mapping_id');
 
+		var rowInViewPosition = getRowInViewPosition(
+			'.pdf-forms-for-wpforms-admin .pdf-mapping-row[data-mapping_id="'+mapping_id+'"]');
+
 		var mappings = getMappings();
 		for(var i=0, l=mappings.length; i<l; i++)
 		{
@@ -2187,6 +2328,7 @@ jQuery(document).ready(function($) {
 		}
 		setMappings(mappings);
 		refreshMappings();
+		restoreRowInViewPosition(rowInViewPosition);
 	});
 
 	jQuery('.pdf-forms-for-wpforms-admin .image-embedding-tool').on("click", '.convert-to-smarttags-button', function(event) {
@@ -2196,6 +2338,9 @@ jQuery(document).ready(function($) {
 		event.preventDefault();
 		
 		var embed_id = jQuery(this).data('embed_id');
+		
+		var rowInViewPosition = getRowInViewPosition(
+			'.pdf-forms-for-wpforms-admin .image-embeds-row[data-embed_id="'+embed_id+'"]');
 		
 		var embeds = getEmbeds();
 		for(var i=0, l=embeds.length; i<l; i++){
@@ -2208,6 +2353,7 @@ jQuery(document).ready(function($) {
 		}
 		setEmbeds(embeds);
 		refreshEmbeds();
+		restoreRowInViewPosition(rowInViewPosition);
 	});
 	
 	var generateValueMappings = function(mapping_id, wpf_field, pdf_field) {
