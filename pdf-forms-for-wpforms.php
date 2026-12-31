@@ -3,7 +3,7 @@
  * Plugin Name: PDF Forms Filler for WPForms
  * Plugin URI: https://pdfformsfiller.org/
  * Description: Build WPForms from PDF forms. Get PDFs filled automatically and attached to email messages and/or website responses on form submissions.
- * Version: 1.3.4
+ * Version: 1.3.5
  * Requires at least: 5.4
  * Requires PHP: 5.6
  * Author: Maximum.Software
@@ -24,7 +24,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 {
 	class Pdf_Forms_For_WPForms
 	{
-		const VERSION = '1.3.4';
+		const VERSION = '1.3.5';
 		const MIN_WPFORMS_VERSION = '1.7.7';
 		const MAX_WPFORMS_VERSION = '2.0.99';
 		private static $BLACKLISTED_WPFORMS_VERSIONS = array();
@@ -715,7 +715,7 @@ if( ! class_exists('Pdf_Forms_For_WPForms') )
 				'user-agent'  => 'pdf-forms-for-wpforms/' . self::VERSION,
 			);
 			
-			$response = wp_remote_get( $url, $args );
+			$response = wp_safe_remote_get( $url, $args );
 			
 			if( is_wp_error( $response ) )
 				throw new Exception(

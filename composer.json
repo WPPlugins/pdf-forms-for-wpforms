@@ -1,0 +1,27 @@
+{
+    "name": "maximum-software/pdf-forms-for-wpforms",
+    "description": "Build WPForms from PDF forms. Get PDFs filled automatically and attached to email messages and/or website responses on form submissions.",
+    "version": "1.3.5",
+    "type": "wordpress-plugin",
+    "license": "GPL-3.0-only",
+    "authors": [
+        {
+            "name": "Maximum Software Inc",
+            "email": "contact@maximum.software"
+        }
+    ],
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=5.6"
+    },
+    "config": {
+        "process-timeout": 3600,
+        "optimize-autoloader": true,
+        "preferred-install": "dist",
+        "sort-packages": true,
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
+        }
+    }
+}

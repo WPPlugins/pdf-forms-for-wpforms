@@ -1,6 +1,6 @@
 === PDF Forms Filler for WPForms ===
-Version: 1.3.4
-Stable tag: 1.3.4
+Version: 1.3.5
+Stable tag: 1.3.5
 Requires PHP: 5.6
 Tested up to: 7.0
 Tags: pdf, form, wpforms, email, download
@@ -55,6 +55,13 @@ Special thanks to the following sponsors of this plugin:
 4. Start using the 'PDF Forms' section in the WPForms editor under settings.
 
 == Changelog ==
+
+= 1.3.5 =
+
+* Release date: December 31, 2026
+
+* Security fix
+* Props slmiep and Arthur Souza for the report
 
 = 1.3.4 =
 
